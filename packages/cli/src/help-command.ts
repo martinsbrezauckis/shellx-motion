@@ -79,7 +79,7 @@ export function helpCommand(): CliResult {
       },
       {
         name: "doctor",
-        usage: "shellx-motion doctor [--json]",
+        usage: "shellx-motion doctor [--json] [--operation <operation>] [--probe-gpu]",
         purpose: "Check the external tools Motion needs (FFmpeg) and print how to install anything missing. Run this first if rendering fails."
       },
       {

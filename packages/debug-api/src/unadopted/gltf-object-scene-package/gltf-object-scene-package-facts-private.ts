@@ -28,8 +28,8 @@ import {
   withTrustedWorkspaceAnchor,
   type TrustedWorkspaceAnchor,
 } from "@shellx-motion/core/internal/trusted-host-workspace";
-import { PackageEditTransactionError } from "../package-edit-transaction.js";
-import { snapshotPackageEditTree } from "../package-edit-tree-snapshot.js";
+import { PackageEditTransactionError } from "../../domains/package-edit-transaction.js";
+import { snapshotPackageEditTree } from "../../domains/package-edit-tree-snapshot.js";
 
 export const C7A3F_SIDECAR_PATH = "analysis/scene-recipe/imported-object.recipe.json" as const;
 export const C7A3F_RECEIPT_PATH = "receipts/imported-object-scene.materialize.receipt.json" as const;

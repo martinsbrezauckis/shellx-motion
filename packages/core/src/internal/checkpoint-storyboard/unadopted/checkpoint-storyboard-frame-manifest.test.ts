@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canonicalJson, canonicalJsonSha256 } from "../../canonical-json";
+import { canonicalJson, canonicalJsonSha256 } from "../../../canonical-json";
 import { appendFrameCheckpointOutputHashes, createFrameCheckpointManifest, readFrameCheckpointManifest } from "./checkpoint-storyboard-frame-manifest-compile";
 import { readFrameCheckpointManifestRequest, readFrameCheckpointOutputAppend } from "./checkpoint-storyboard-frame-manifest-read";
 import {
@@ -184,10 +184,10 @@ describe("private deterministic frame/checkpoint manifest", () => {
     ].join("\n");
     expect(source).not.toMatch(/node:(?:fs|path)|\b(?:readFile|writeFile|mkdir|rename)\b/i);
     expect(source).not.toMatch(/from\s+["'][^"']*(?:debug-server|\/cli|connectors?|renderer-)/i);
-    const root = readFileSync(new URL("../../index.ts", import.meta.url), "utf8");
+    const root = readFileSync(new URL("../../../index.ts", import.meta.url), "utf8");
     expect(root).not.toContain("checkpoint-storyboard-frame-manifest");
-    const manifest = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { exports: Record<string, unknown>; publishConfig: { exports: Record<string, unknown> } };
-    expect(manifest.exports["./internal/checkpoint-storyboard-frame-manifest"]).toBe("./src/internal/checkpoint-storyboard/checkpoint-storyboard-frame-manifest.ts");
+    const manifest = JSON.parse(readFileSync(new URL("../../../../package.json", import.meta.url), "utf8")) as { exports: Record<string, unknown>; publishConfig: { exports: Record<string, unknown> } };
+    expect(manifest.exports["./internal/checkpoint-storyboard-frame-manifest"]).toBe("./src/internal/checkpoint-storyboard/unadopted/checkpoint-storyboard-frame-manifest.ts");
     expect(manifest.publishConfig.exports).not.toHaveProperty("./internal/checkpoint-storyboard-frame-manifest");
     expect(FRAME_CHECKPOINT_MANIFEST_LIMITS).toEqual({ maxTotalFrames: 3_600, maxWindowFrames: 64, maxInputs: 16, maxCheckpoints: 64, maxOutputHashes: 64, maxRateNumerator: 240_240, maxRateDenominator: 1_001, maxFramesPerSecond: 240 });
   });

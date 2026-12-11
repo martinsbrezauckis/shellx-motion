@@ -63,4 +63,11 @@ jobs:
         shell: bash
         run: |
           read -r -a focused_tests <<< "$FOCUSED_TESTS"
-          pnpm --filter @shellx-motion/core exec vitest run --passWithNoTests --testTimeout=45000 "${focused_tests[@]}"
+          cd packages/core
+          for test_file in "${focused_tests[@]}"; do
+            if [[ ! -f "$test_file" ]]; then
+              echo "Missing focused host test: $test_file" >&2
+              exit 1
+            fi
+            pnpm exec vitest run --testTimeout=45000 "$test_file"
+          done

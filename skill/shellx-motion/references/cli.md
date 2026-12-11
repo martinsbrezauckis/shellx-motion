@@ -31,10 +31,10 @@ shellx-motion render /path/to/package --out /path/to/output.mp4
 Lane options are not interchangeable between commands:
 
 ```bash
-shellx-motion preview /path/to/package --lane native|browser|gpu  --out /path/to/previews
-shellx-motion render  /path/to/package --lane ffmpeg --frame-lane browser|native|gpu \
+shellx-motion preview /path/to/package --lane browser --out /path/to/previews
+shellx-motion render /path/to/package --lane ffmpeg --frame-lane browser \
   --out /path/to/output.mp4
-shellx-motion render  /path/to/package --lane native --at-ms 1500 --out /path/to/still.png
+shellx-motion render /path/to/package --lane native --at-ms 1500 --out /path/to/still.png
 ```
 
 `preview --lane` selects the frame renderer (`native` default): `native|browser|gpu`. `render --lane` selects the output stage (`ffmpeg` default); its frame renderer is `--frame-lane` (`browser` default): `browser|native|gpu`. GPU is strict and never falls back. V25-B1 admits active video to `preview --lane gpu` only through its host-owned visual-only CFR provider: Core maps trim/loop/scalar-rate requests in integer microseconds, receipt evidence binds immutable source / decoded RGBA / cache / stable texture facts, the completed LRU is 32 entries / 128 MiB, and in-flight RGBA is <=64 MiB. The provider is not a CLI argument. Source checks do not prove native behavior on this host; preview remains separate from audio and final staging/encoding/mux evidence.
@@ -53,7 +53,7 @@ Never claim success from a command envelope alone. Confirm package and motion id
 output hash, and render/preview timestamp. Confirm the receipt too — but know where it is:
 `validate --receipts-root <host-store>` writes a passed or failed `package.validate` receipt to that governed store (which must be outside the package); without the option it remains envelope-only.
 CLI `render` returns the receipt inline and writes it beside the delivered file (or inside an image-sequence output directory). The Debug API `motion.render.final` returns it inline and, only when the caller or server supplies a governed `receiptsRoot`, persists `<receiptId>.receipt.json` under that root. Read a returned `receiptPath` instead
-of guessing; without a Debug receipt root there is no file path to read. `preview` writes `<packageId>-<lane>-preview.receipt.json` into `--out`; package-writing commands (`template apply`, `template media-replace`, `render-batch`) write into the output package's `receipts/`. `debug screenshot` was REMOVED — it could only relay a request to a host and report success for
+of guessing; without a Debug receipt root there is no file path to read. `preview` writes `<packageId>-<lane>-preview.receipt.json` into `--out`; `template apply` and `template media-replace` write into the output package's `receipts/`. Read the aggregate and per-row paths returned by `render-batch`; they refer to the batch workspace. See [receipt destinations](../../../docs/public/receipts-and-trust.md#where-receipts-live). `debug screenshot` was REMOVED — it could only relay a request to a host and report success for
 something it could not verify. Use `debug preview-frame` for a real PNG plus receipt.
 
 ## Output ownership: what Motion will and will not overwrite

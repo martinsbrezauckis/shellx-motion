@@ -10,6 +10,7 @@ import {
   type DerivedOutputPublication,
   matchRendererCapability,
   NATIVE_CAPABILITY,
+  streamingFrameTimestampMs,
   type AgentScriptExecutionEvidence,
   type MotionDocument,
   type MotionPackage,
@@ -34,7 +35,7 @@ import {
 import { withNativePrivateOutputPublication } from "@shellx-motion/renderer-native/internal/private-output-publication";
 import { FrameLaneWarnings } from "@shellx-motion/renderer-ffmpeg/frame-lane-warnings";
 import { dirname, join } from "node:path";
-import { frameFileName, frameTimestampMs } from "./render-frame-sequence.js";
+import { frameFileName } from "@shellx-motion/renderer-ffmpeg/internal/png-quality-input";
 import {
   activeBrowserScripts,
   applyBrowserScriptEvidence,
@@ -188,7 +189,7 @@ export async function renderFinalDeliveryFrames(input: {
         const framePath = join(input.outputDir, frameFileName(frameIndex));
         framePaths.push(framePath);
         const frame = await session.renderFrameAtMs(
-          frameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs),
+          streamingFrameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs),
           framePath
         );
         lastFrameReceipt = frame.receipt;
@@ -231,7 +232,7 @@ export async function renderFinalDeliveryFrames(input: {
       const frameOptions = {
         outDir: input.outputDir,
         outputPath: framePath,
-        atMs: frameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs),
+        atMs: streamingFrameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs),
         ...(input.workflow ? { workflow: input.workflow } : {})
       };
       const frame = session

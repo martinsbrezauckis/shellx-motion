@@ -11,9 +11,9 @@
  * not been adopted by a public entry point; none belongs in a tarball. The rule needs no file
  * allowlist, which would reopen the same hole one entry at a time.
  *
- * Entry points come from `package.json` (`exports`, `main`, `module`, `types`, `bin`), mapped back
- * from `dist/x.js` to `src/x.ts` where a package publishes built output. That is the same mapping
- * the build uses, so a module the build emits is a module this walk starts from.
+ * Entry points come from the packed `package.json` fields (`exports`, `main`, `module`, `types`,
+ * `bin`). The gate applies pnpm's publishConfig overrides in source and maps installed targets
+ * such as `dist/x.js` back to the modules they were built from, such as `src/x.ts`.
  *
  * WITHHELD MODULES
  * -----------------
@@ -82,9 +82,9 @@ function entryStrings(value, found = []) {
  */
 function entryPointsFor(packageDir) {
   const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
-  const declared = ["exports", "main", "module", "types", "bin"].flatMap((field) => entryStrings(manifest[field]));
-  // Package scripts are not published entry points. Start only from export declarations, so
-  // source-only tooling cannot make an otherwise unreachable module appear public.
+  // pnpm pack replaces each overridden field wholesale, including a null or empty export map.
+  const packed = { ...manifest, ...manifest.publishConfig };
+  const declared = ["exports", "main", "module", "types", "bin"].flatMap((field) => entryStrings(packed[field]));
   const entries = new Set();
   for (const declaration of declared) {
     const cleaned = declaration.replace(/^\.\//, "");
@@ -93,16 +93,7 @@ function entryPointsFor(packageDir) {
       .replace(/\.d\.ts$/, ".ts")
       .replace(/\.(js|mjs|cjs)$/, ".ts");
     const resolved = resolveRelative(join(packageDir, "package.json"), `./${asSource}`);
-    // A workspace `exports` map may carry a development-only subpath that `publishConfig.exports`
-    // deliberately omits — `@shellx-motion/prompt`'s `./test-support` is one. Starting the walk
-    // there would let scaffolding vouch for modules the published surface never reaches.
     if (resolved && !isNonShippingSource(relative(packageDir, resolved))) entries.add(resolved);
-  }
-  // A package that declares nothing still publishes its index; without this the walk starts nowhere
-  // and every module looks unreachable, which would be a false alarm rather than a finding.
-  if (entries.size === 0) {
-    const fallback = resolveRelative(join(packageDir, "package.json"), "./src/index.ts");
-    if (fallback) entries.add(fallback);
   }
   return [...entries];
 }
@@ -192,7 +183,7 @@ export function inspectShippingReachability(root = DEFAULT_ROOT) {
     const reachable = reachableFrom(entryPointsFor(packageDir), packageDir);
     inspected += shipping.length;
     for (const file of shipping) {
-      if (!reachable.has(file)) orphans.push(relative(root, file));
+      if (!reachable.has(file)) orphans.push(relative(root, file).replaceAll("\\", "/"));
     }
   }
   return { inspected, withheld, orphans };
@@ -212,7 +203,7 @@ function main() {
   }
   console.log(`shipping-reachability: OK — ${inspected} shipping module(s), all reachable from a package entry point.`);
   if (withheld.length > 0) {
-    console.log(`shipping-reachability: ${withheld.length} module(s) withheld by ${WITHHELD_POINTER_FILE} were not counted.`);
+    console.log(`shipping-reachability: private implementation tree — ${withheld.length} module(s) withheld by ${WITHHELD_POINTER_FILE}.`);
   }
 }
 

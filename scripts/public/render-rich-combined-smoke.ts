@@ -3,6 +3,7 @@ import { readFile, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../packages/cli/src/main";
+import { readField, readStreamedBrowserFrames } from "./render-rich-smoke-evidence";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const outRoot = join(repoRoot, ".scratch", "rich-combined-smoke");
@@ -30,12 +31,12 @@ for (const fixture of [
   assert(render.ok, `${fixture.id} render failed: ${JSON.stringify(render, null, 2)}`);
   assert.equal(readField(render, "lane"), "ffmpeg");
   assert.equal(readField(render, "frameLane"), "browser");
-  assert.equal(readField(readField(render, "frames"), "count"), 39);
+  const receipt = readField(render, "receipt");
+  const frames = readStreamedBrowserFrames(receipt, 39);
   await stat(outputPath);
   const bytes = await readFile(outputPath);
   assert.equal(bytes.subarray(4, 8).toString("ascii"), "ftyp");
-  const frameReceipt = readField(render, "frameReceipt");
-  const evidence = readField(readField(frameReceipt, "output"), fixture.evidence);
+  const evidence = readField(frames.output, fixture.evidence);
   assert(Array.isArray(readField(evidence, "layers")));
 
   const quality = await runCli([
@@ -67,7 +68,8 @@ for (const fixture of [
     fixture: fixture.id,
     outputPath,
     bytes: bytes.byteLength,
-    frames: readField(readField(render, "frames"), "count"),
+    frames: frames.count,
+    receiptPath: readField(render, "receiptPath"),
     evidence,
     framePath: readField(quality, "framePath"),
     visualDiff: readField(quality, "visualDiff")
@@ -75,8 +77,3 @@ for (const fixture of [
 }
 
 console.log(JSON.stringify({ ok: true, command: "render-rich-combined:smoke", proofs }, null, 2));
-
-function readField(value: unknown, key: string): unknown {
-  assert(typeof value === "object" && value !== null && !Array.isArray(value), `Expected object while reading ${key}.`);
-  return Reflect.get(value, key);
-}

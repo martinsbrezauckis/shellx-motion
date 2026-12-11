@@ -31,6 +31,31 @@ async function write(root: string, entry: OperationReceipt): Promise<void> {
 }
 
 describe("receipt-derived ownership", () => {
+  it.skipIf(process.platform !== "linux")("returns historical render rows without advertising job controls", async () => {
+    const receiptsRoot = await mkdtemp(join(tmpdir(), "shellx-motion-render-history-"));
+    const callerId = "cut:workspace-a";
+    try {
+      await write(receiptsRoot, receipt({ id: "pending", operation: "render.final", status: "not_run", callerId }));
+      await write(receiptsRoot, receipt({ id: "failed", operation: "render.final", status: "failed", callerId }));
+
+      const result = await dispatchDebugCommand("motion.render.queue", { receiptsRoot }, { tier: "read_motion", callerId });
+      expect(result).toMatchObject({
+        ok: true,
+        visibleState: { actionableCount: 0 },
+        result: {
+          jobCount: 2,
+          actionableCount: 0,
+          jobs: expect.arrayContaining([
+            expect.objectContaining({ receiptId: "pending", state: "pending", availableActions: [] }),
+            expect.objectContaining({ receiptId: "failed", state: "failed", availableActions: [] })
+          ])
+        }
+      });
+    } finally {
+      await rm(receiptsRoot, { recursive: true, force: true });
+    }
+  });
+
   it("stamps a host caller and fails closed for ownerless receipts outside explicit operator scope", () => {
     const final = receipt({ id: "stamped-final", operation: "render.final", status: "passed" });
     expect(stampReceiptOwner(final, "cut:workspace-a").output).toMatchObject({ callerId: "cut:workspace-a" });

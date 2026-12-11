@@ -2,7 +2,7 @@
 
 # Job status — what Motion tells you about work you asked for
 
-The single authored definition of how Motion reports observable job state. The V1 status view carries the callerId, lifecycle/outcome projection, timestamps, warnings, and only fields that the live lease or terminal record actually retains; it never exposes host process identity or invents queue position, ETA, progress, workers, bytes, artifact lists, or receipt lists. Every state vocabulary, shared core error code and agent-facing description in the CLI, SDK, Debug API, MCP transport and documentation is generated from this file. Capability-owned future error codes follow the bounded preservation policy in this contract instead of being rewritten as a shared core code.
+The single authored definition of how Motion reports observable job state. The V1 status view carries the callerId, lifecycle/outcome projection, timestamps, warnings, and only fields that the live lease or terminal record actually retains; it never exposes host process identity or invents queue position, ETA, progress, workers, bytes, artifact lists, or receipt lists. Every state vocabulary, shared core error code and agent-facing description in the CLI, SDK, Debug API, MCP transport and documentation is generated from schemas/job-status.json. Capability-owned future error codes follow the bounded preservation policy in this contract instead of being rewritten as a shared core code.
 
 **Design principle.** A state earns its existence only if it changes what the caller does next. Anything that changes only latency or detail is a field, not a state.
 

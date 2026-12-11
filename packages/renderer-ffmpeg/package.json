@@ -1,16 +1,17 @@
 {
   "name": "@shellx-motion/renderer-ffmpeg",
-  "version": "0.2.69",
+  "version": "0.2.70",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./internal/png-quality-input": "./src/png-quality-input.ts",
     "./frame-lane-warnings": "./src/frame-lane-warnings.ts",
     "./unadopted/descriptor-bound-tool-execution": "./src/unadopted/descriptor-bound-tool-execution.ts",
     "./internal/physics-visual-installed-final-video-policy": "./src/internal/physics-visual-installed-final-video-policy.ts",
     "./internal/segmented-final-cli-publication": "./src/segmented-final-internal/segmented-final-cli-publication.ts",
-    "./internal/scene3d-gltf-pbr-hdr10-direct-final": "./src/hdr10-pq-direct-final.ts",
-    "./internal/scene3d-gltf-pbr-hdr10-direct-final-verifier": "./src/hdr10-pq-direct-final-verify.ts"
+    "./internal/scene3d-gltf-pbr-hdr10-direct-final": "./src/unadopted/hdr10-pq/hdr10-pq-direct-final.ts",
+    "./internal/scene3d-gltf-pbr-hdr10-direct-final-verifier": "./src/unadopted/hdr10-pq/hdr10-pq-direct-final-verify.ts"
   },
   "files": [
     "dist",
@@ -23,6 +24,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./internal/png-quality-input": {
+        "types": "./dist/png-quality-input.d.ts",
+        "default": "./dist/png-quality-input.js"
       },
       "./frame-lane-warnings": {
         "types": "./dist/frame-lane-warnings.d.ts",

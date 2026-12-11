@@ -1,6 +1,6 @@
 {
   "name": "@shellx-motion/cli",
-  "version": "0.2.69",
+  "version": "0.2.70",
   "license": "MIT",
   "type": "module",
   "bin": {

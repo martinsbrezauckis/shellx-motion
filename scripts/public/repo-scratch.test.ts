@@ -2,7 +2,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile 
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assertPrivateRepoScratchPath, RepoScratchError, preparePrivateRepoScratch } from "./repo-scratch.mjs";
+import { assertPrivateRepoScratchPath, createPrivateRepoScratchRun, RepoScratchError, preparePrivateRepoScratch } from "./repo-scratch.mjs";
 
 const lstatTestState = vi.hoisted(() => ({ beforeLstat: undefined as undefined | ((path: string) => Promise<void>) }));
 
@@ -67,6 +67,27 @@ describe("private repository scratch preparation", () => {
     }
   });
 
+  it("allocates separate roots and preserves earlier evidence across overlapping runs", async () => {
+    const root = await repositoryRoot();
+    const first = await createPrivateRepoScratchRun(root, "preview-smoke");
+    const sentinel = join(first, "receipt.json");
+    await writeFile(sentinel, "retained", "utf8");
+
+    const next = await Promise.all([
+      createPrivateRepoScratchRun(root, "preview-smoke"),
+      createPrivateRepoScratchRun(root, "preview-smoke")
+    ]);
+
+    expect(new Set([first, ...next]).size).toBe(3);
+    for (const runRoot of [first, ...next]) {
+      expect(dirname(runRoot)).toBe(join(root, ".scratch"));
+      const facts = await lstat(runRoot);
+      expect(facts.isDirectory()).toBe(true);
+      if (process.platform !== "win32") expect(Number(facts.mode) & 0o777).toBe(0o700);
+    }
+    expect(await readFile(sentinel, "utf8")).toBe("retained");
+  });
+
   it.skipIf(process.platform === "win32")("refuses an existing shared-writable scratch without mutating it", async () => {
     const root = await repositoryRoot();
     const scratch = join(root, ".scratch");
@@ -77,7 +98,7 @@ describe("private repository scratch preparation", () => {
     const scratchBefore = await lstat(scratch);
     const sentinelBefore = await lstat(sentinel);
 
-    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject<Partial<RepoScratchError>>({
+    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject({
       code: "repo_scratch_unsafe",
       path: scratch
     });
@@ -100,7 +121,7 @@ describe("private repository scratch preparation", () => {
     const scratchBefore = await lstat(scratch);
     const sentinelBefore = await lstat(sentinel);
 
-    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject<Partial<RepoScratchError>>({
+    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject({
       code: "repo_scratch_unsafe",
       path: scratch
     });
@@ -123,7 +144,7 @@ describe("private repository scratch preparation", () => {
     const scratchBefore = await lstat(scratch);
     const sentinelBefore = await lstat(sentinel);
 
-    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject<Partial<RepoScratchError>>({
+    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject({
       code: "repo_scratch_unsafe",
       path: root
     });
@@ -149,7 +170,7 @@ describe("private repository scratch preparation", () => {
     const nestedBefore = await lstat(nested);
     const sentinelBefore = await lstat(sentinel);
 
-    await expect(assertPrivateRepoScratchPath(root, nested)).rejects.toMatchObject<Partial<RepoScratchError>>({
+    await expect(assertPrivateRepoScratchPath(root, nested)).rejects.toMatchObject({
       code: "repo_scratch_unsafe",
       path: nested
     });
@@ -176,7 +197,7 @@ describe("private repository scratch preparation", () => {
       replaced = true;
     };
 
-    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject<Partial<RepoScratchError>>({
+    await expect(preparePrivateRepoScratch(root)).rejects.toMatchObject({
       code: "repo_scratch_unsafe",
       path: root
     });

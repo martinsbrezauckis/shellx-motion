@@ -21,6 +21,9 @@ import {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const schemaPath = resolve(repoRoot, "schemas/debug.json");
+const manifest = JSON.parse(await readFile(resolve(repoRoot, "package.json"), "utf8"));
+const repository = new URL(manifest.repository.url).pathname.replace(/\.git$/, "");
+const publishedSchema = `https://raw.githubusercontent.com${repository}/refs/heads/main/schemas/debug.json`;
 const coverageFixturePath = resolve(repoRoot, "fixtures/debug/coverage.expected.json");
 const outputPath = resolve(repoRoot, "docs/public/DEBUG_API_COMMANDS.md");
 const checkOnly = process.argv.includes("--check");
@@ -253,7 +256,7 @@ function canonicalShapeSource(contract, segments) {
     throw new Error(`Debug contract command name exceeds the bounded nested-reference limit: ${contract.command}.`);
   }
   const pointer = ["contracts", contractIndex, ...segments].map(jsonPointerSegment).join("/");
-  const target = `../../schemas/debug.json#/${pointer}`;
+  const target = `${publishedSchema}#/${pointer}`;
   const source = {
     command: JSON.stringify(contract.command),
     href: target,
@@ -280,7 +283,7 @@ function fallbackNestedBlock(source, reason) {
   return [
     "#### Nested contract shape summary",
     "",
-    "**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.",
+    "**See canonical schema**",
     "",
     `Canonical JSON Pointer: [${source.text}](${source.href}) (command ${source.command}).`,
     `Reason: ${JSON.stringify(reason)}.`,
@@ -292,7 +295,7 @@ function descriptiveNestedBlock(source, described) {
   const block = [
     "#### Nested contract shape summary",
     "",
-    "**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.",
+    "**Descriptive only — not executable and not a request validator.** See the schema for production validation.",
     "",
     `Canonical JSON Pointer: [${source.text}](${source.href}) (command ${source.command}).`,
     "",

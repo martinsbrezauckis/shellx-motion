@@ -7,7 +7,7 @@
  * refuses every unsafe pre-existing state. It deliberately never chmods,
  * deletes, or otherwise repairs an existing path.
  */
-import { lstat, mkdir, realpath } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 
 export class RepoScratchError extends Error {
@@ -59,6 +59,16 @@ export async function preparePrivateRepoScratch(repoRoot) {
   await assertDirectoryRouteCurrent(parentRoute);
   await assertDirectoryRouteCurrent(route);
   return scratchRoot;
+}
+
+/** Allocate a private run directory without clearing evidence from another invocation. */
+export async function createPrivateRepoScratchRun(repoRoot, name) {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) {
+    throw new Error("A smoke run name must be a single lowercase path component.");
+  }
+  const scratchRoot = await preparePrivateRepoScratch(repoRoot);
+  const runRoot = await mkdtemp(join(scratchRoot, `${name}-`));
+  return await assertPrivateRepoScratchPath(repoRoot, runRoot);
 }
 
 /**

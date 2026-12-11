@@ -1,7 +1,7 @@
 /** Canonical C7A3f sidecar and receipt bytes. This module has no renderer or GPU authority. */
 import { join } from "node:path";
 import { canonicalJson, canonicalJsonSha256, hashBuffer, MAX_GLTF_SOURCE_BYTES, readBoundedStableFile, writeVerifiedBoundedFile } from "@shellx-motion/core";
-import { PackageEditTransactionError } from "../package-edit-transaction.js";
+import { PackageEditTransactionError } from "../../domains/package-edit-transaction.js";
 import {
   C7A3F_RECEIPT_PATH,
   C7A3F_SIDECAR_PATH,

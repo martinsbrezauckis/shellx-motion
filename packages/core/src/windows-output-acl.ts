@@ -7,7 +7,7 @@
  * refusals because a portable pathname recheck cannot make their authority safe.  How that query is
  * executed (a warm long-lived helper, or the original one-shot spawn) is windows-output-acl-query.ts.
  */
-import { queryWindowsOutputAclJson } from "./windows-output-acl-query";
+import { queryWindowsOutputAclJson, type WindowsPrivateAclTarget } from "./windows-output-acl-query";
 
 const SYSTEM_SID = "S-1-5-18";
 const ADMINISTRATORS_SID = "S-1-5-32-544";
@@ -74,6 +74,19 @@ export async function assertWindowsOutputDirectoryAuthorities(requests: readonly
   }
 }
 
+/** Prove owner and DACL privacy on existing runtime entries in one native query. */
+export async function assertWindowsPrivateEntryAuthorities(targets: readonly WindowsPrivateAclTarget[]): Promise<void> {
+  const snapshots = await inspectWindowsOutputAcls(targets);
+  for (let index = 0; index < targets.length; index += 1) {
+    const target = targets[index]!;
+    const refusal = evaluateWindowsOutputAcl(snapshots[index]!, {
+      requiresChildWrite: target.kind === "directory",
+      requirePrivate: true
+    });
+    if (refusal) throw new WindowsOutputAclError(refusal, target.path);
+  }
+}
+
 /**
  * Determine whether a raw Windows DACL gives any non-trusted principal output-replacement power.
  * Windows combines token group SIDs, so a per-SID deny/allow walk is not an authority proof (for
@@ -81,14 +94,16 @@ export async function assertWindowsOutputDirectoryAuthorities(requests: readonly
  * for every possible distinct principal, any dangerous untrusted allow is a conservative refusal.
  * Inherit-only ACEs do not apply to the current directory, but when Motion will create children
  * they must be evaluated as the permissions inherited by those stage, lock, and destination children.
+ * Private runtime entries also reject unrelated read access, including inherited access on children.
  */
-export function evaluateWindowsOutputAcl(snapshot: WindowsOutputAclSnapshot, options: { requiresChildWrite: boolean }): string | null {
+export function evaluateWindowsOutputAcl(snapshot: WindowsOutputAclSnapshot, options: { requiresChildWrite: boolean; requirePrivate?: boolean }): string | null {
   if (!validSnapshot(snapshot)) return "Windows output DACL inspection returned malformed authority data.";
   if (!snapshot.daclPresent) return "Windows output directory has a null DACL that grants every principal full control.";
   if (!isTrustedSid(snapshot.ownerSid, snapshot.currentSid)) {
     return "Windows output directory is owned by an unrelated principal that can rewrite its DACL.";
   }
 
+  const dangerousMask = options.requirePrivate ? 0xFFFF_FFFF : ALWAYS_DANGEROUS | (options.requiresChildWrite ? CHILD_WRITE_DANGEROUS : 0);
   for (const ace of snapshot.aces) {
     const kind = accessKind(ace.type);
     if (!kind || !ace.sid || !safeSid(ace.sid) || !Number.isSafeInteger(ace.accessMask) || !Number.isSafeInteger(ace.aceFlags)) {
@@ -97,23 +112,26 @@ export function evaluateWindowsOutputAcl(snapshot: WindowsOutputAclSnapshot, opt
     const sid = ace.sid.toUpperCase();
     const mask = ace.accessMask >>> 0;
     if (kind === "allow" && (ace.aceFlags & ACE_FLAG_INHERIT_ONLY) === 0 && !isTrustedSid(sid, snapshot.currentSid)) {
-      const dangerousMask = ALWAYS_DANGEROUS | (options.requiresChildWrite ? CHILD_WRITE_DANGEROUS : 0);
       if ((mask & dangerousMask) !== 0) {
+        if (options.requirePrivate) return "Windows private entry DACL grants access to an unrelated principal.";
         return `Windows output DACL grants an unrelated principal (${sid}) write, rename, delete, or child-creation authority.`;
       }
     }
     if (!options.requiresChildWrite || kind !== "allow" || isChildInheritedTrustedSid(sid, snapshot.currentSid)) continue;
-    if ((ace.aceFlags & ACE_FLAG_OBJECT_INHERIT) !== 0 && (mask & (ALWAYS_DANGEROUS | CHILD_WRITE_DANGEROUS)) !== 0) {
+    if (options.requirePrivate && (ace.aceFlags & (ACE_FLAG_OBJECT_INHERIT | ACE_FLAG_CONTAINER_INHERIT)) !== 0 && mask !== 0) {
+      return "Windows private directory DACL grants inherited access to an unrelated principal.";
+    }
+    if ((ace.aceFlags & ACE_FLAG_OBJECT_INHERIT) !== 0 && (mask & dangerousMask) !== 0) {
       return `Windows output DACL grants an unrelated principal (${sid}) inherited write authority over Motion-created files.`;
     }
-    if ((ace.aceFlags & ACE_FLAG_CONTAINER_INHERIT) !== 0 && (mask & (ALWAYS_DANGEROUS | CHILD_WRITE_DANGEROUS)) !== 0) {
+    if ((ace.aceFlags & ACE_FLAG_CONTAINER_INHERIT) !== 0 && (mask & dangerousMask) !== 0) {
       return `Windows output DACL grants an unrelated principal (${sid}) inherited write authority over Motion-created directories.`;
     }
   }
   return null;
 }
 
-async function inspectWindowsOutputAcls(paths: readonly string[]): Promise<WindowsOutputAclSnapshot[]> {
+async function inspectWindowsOutputAcls(paths: Parameters<typeof queryWindowsOutputAclJson>[0]): Promise<WindowsOutputAclSnapshot[]> {
   try {
     return parseWindowsOutputAclSnapshots(await queryWindowsOutputAclJson(paths), paths.length);
   } catch (error) {

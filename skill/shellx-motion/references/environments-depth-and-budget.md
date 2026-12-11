@@ -127,16 +127,10 @@ you actually want depth-weighted zoom.
 
 ## The browser render budget
 
-Every expensive Motion operation runs inside the job governor
-(`packages/core/src/job-governor.ts`). It samples the **process-tree RSS** of the processes the job
-watches — for a browser render, the whole Chromium tree — and aborts the job the moment a sample
-exceeds the ceiling.
-
-Final browser delivery also runs Core's materialised-sequence preflight before it allocates the
-full request/result/cache cardinality. Its dry-run and receipt evidence identify the resolved
-admission budget and conservative estimate; a refusal means split or simplify the job before
-rendering. This is not a frame-streaming encoder path; a bounded producer-to-encoder handoff
-remains future work.
+The job governor samples process-tree RSS and aborts when it observes a sample above the
+resolved ceiling. See [Rendering](../../../docs/public/rendering.md#streamed-final-video) for
+streamed delivery and the separate segmented and materialized routes. Materialized sequence
+preflight applies when delivery retains the sequence before encoding.
 
 One thing is deliberately OUTSIDE it: the tool identity probe behind `shellx-motion doctor` and
 `motion.platform.requirements`, which runs `ffmpeg -version` / `chrome --version`. Slot admission is
@@ -146,12 +140,19 @@ ungoverned instead, bounded by its own 15-second budget
 (`SHELLX_MOTION_TOOL_PROBE_TIMEOUT_MS`) rather than the ten-minute command timeout — a tool that has
 not printed its version in 15 seconds is reported `broken`, not waited on.
 
-| Policy field | Default | Environment override | Clamped to |
+| Policy field | Default | Environment override | Accepted range |
 |---|---|---|---|
 | `maxProcessTreeRssBytes` | adaptive from total/free RAM and concurrency; 6 GiB only without host facts | `SHELLX_MOTION_MAX_JOB_RSS_BYTES` | adaptive 512 MiB … 64 GiB; override 64 MiB … 1024 GiB |
 | `rssPollIntervalMs` | 1 000 ms | `SHELLX_MOTION_RSS_POLL_MS` | 25 … 60 000 ms |
 | `maxWallClockMs` | 30 min | `SHELLX_MOTION_MAX_JOB_MS` | 100 ms … 24 h |
-| `maxConcurrentJobs` | 2 | `SHELLX_MOTION_MAX_CONCURRENT_JOBS` | 1 … 16 |
+| `maxConcurrentJobs` | 2 jobs | `SHELLX_MOTION_MAX_CONCURRENT_JOBS` | 1 … 16 jobs |
+| `maxQueueDepth` | 64 queued jobs | `SHELLX_MOTION_MAX_QUEUE_DEPTH` | 0 … 1,024 jobs |
+| `maxQueueWaitMs` | 300,000 ms (5 min) | `SHELLX_MOTION_MAX_QUEUE_WAIT_MS` | 100 … 3,600,000 ms |
+| `minFreeScratchBytes` | 256 MiB | `SHELLX_MOTION_MIN_FREE_SCRATCH_BYTES` | 0 bytes … 16 TiB |
+| `scratchReservationBytes` | 64 MiB | `SHELLX_MOTION_SCRATCH_RESERVATION_BYTES` | 0 bytes … 16 TiB |
+
+Supply whole numbers in the units shown by each field: job counts, milliseconds, or bytes.
+Missing, invalid, and out-of-range overrides fall back to the default.
 
 The ceiling is **per job**, and it is a sampled peak at 1 Hz, not an average. Crossing it raises
 `LocalMotionJobError` with `code: "job_rss_limit_exceeded"` and job state `rss_limit_exceeded`.
@@ -173,23 +174,7 @@ do not prove GPU throughput or memory behavior; only a fresh native GPU receipt 
 
 ### Planning browser-render capacity
 
-A browser render launches Chromium once and reuses a pooled context and page for the sequence
-(`browserLaunches: 1` in the receipt's `renderSession`). Plan for the full frame count, and remember
-that `effects.motionBlur.samples: N` renders each delivered frame N times. Environment layers,
-resolution, other layer kinds, and the host's available capacity also affect resource demand.
-
-When a piece does not fit:
-
-1. **Cut the frame count per job.** Render bounded segments and concatenate them; this also helps
-   with the frame/pixel-frame limits in `docs/public/rendering.md`.
-2. **Remove or reduce `effects.motionBlur.samples`** where the look permits it.
-3. **Reduce overlapping environment layers** where the composition does not need them together.
-4. **Lower `environment.quality`** to reduce shader work; measure its effect on peak memory on the
-   target host rather than assuming a fixed saving.
-5. **Read the adaptive ceiling in `doctor` first.** Motion reserves max(4 GiB, 20% of physical RAM),
-   considers current free RAM, and divides the safe pool across concurrent jobs. Raise it with
-   `SHELLX_MOTION_MAX_JOB_RSS_BYTES` only as a host-operator decision, never from package/agent data.
-
-Verify rather than assume: every render receipt carries `resources.peakProcessTreeRssBytes` and
-`resources.policy.maxProcessTreeRssBytes`. Render a short prefix of the piece, read the ratio, and
-scale it against the frame count you actually need.
+Use `doctor` to read the host's resolved budget. Preview representative content and compare
+`resources.peakProcessTreeRssBytes` against `resources.policy.maxProcessTreeRssBytes` in the
+receipt. [Rendering's capacity guide](../../../docs/public/rendering.md#the-memory-ceiling-a-rich-browser-render-actually-meets-first)
+covers delivery routes, memory evidence, and scene costs.

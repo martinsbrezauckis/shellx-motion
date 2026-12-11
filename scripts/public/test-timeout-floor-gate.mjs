@@ -19,15 +19,18 @@ import { fileURLToPath } from "node:url";
 const REPO = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 const PACKAGES = join(REPO, "packages");
 
-/** The `--testTimeout=<ms>` a package's test script sets, or null when it sets none. */
+/** The highest explicit timeout across direct and scripted invocations. */
 async function packageGlobalTimeout(packageDir) {
   const manifestPath = join(packageDir, "package.json");
   if (!existsSync(manifestPath)) return null;
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   const script = manifest.scripts?.test;
   if (typeof script !== "string") return null;
-  const match = /--testTimeout[= ](\d+)/.exec(script);
-  return match ? Number(match[1]) : null;
+  const scriptTimeout = /--testTimeout[= ](\d+)/.exec(script)?.[1];
+  const configPath = join(packageDir, "vitest.config.ts");
+  const config = existsSync(configPath) ? await readFile(configPath, "utf8") : "";
+  const configTimeout = /^\s*testTimeout:\s*([0-9_]+)\s*,?\s*$/m.exec(config)?.[1];
+  return Math.max(Number(scriptTimeout ?? 0), Number(configTimeout?.replaceAll("_", "") ?? 0)) || null;
 }
 
 const violations = [];

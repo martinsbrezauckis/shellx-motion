@@ -266,7 +266,7 @@ describe("coordinator render admission", () => {
         jobCoordinator: coordinator
       });
 
-      expect(result).toMatchObject({ ok: false, error: { code: "invalid_args", message: expect.stringContaining(field) } });
+      expect(result).toMatchObject({ ok: false, error: { code: "invalid_args", message: expect.stringMatching(new RegExp(`does not admit ${field};.*streamed or segmented final-video`)) } });
       expect(coordinator.submit).not.toHaveBeenCalled();
     }
   );
@@ -274,7 +274,7 @@ describe("coordinator render admission", () => {
   it("refuses non-video presets and injected browser renderers before worker creation", async () => {
     const coordinator = coordinatorSpy();
     const still = await dispatchDebugCommand("motion.job.submit", { ...base, preset: "png-frame" }, { tier: "render_motion", callerId: "test-host-principal", jobCoordinator: coordinator });
-    expect(still).toMatchObject({ ok: false, error: { code: "invalid_args", message: expect.stringContaining("final-video FFmpeg") } });
+    expect(still).toMatchObject({ ok: false, error: { code: "invalid_args", message: expect.stringContaining("streamed and segmented final-video FFmpeg") } });
 
     const materializedHost = await dispatchDebugCommand("motion.job.submit", base, {
       tier: "render_motion",

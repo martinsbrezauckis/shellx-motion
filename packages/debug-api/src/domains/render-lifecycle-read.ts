@@ -2,12 +2,10 @@
 import type { MotionDebugCommand, MotionDebugResult } from "../command-registry.js";
 import { stringArg } from "./args.js";
 
-interface StatusJob { status?: unknown; warnings?: string[] }
-interface QueueJob { state?: unknown; availableActions: unknown[]; warnings?: string[] }
+interface StatusJob { status?: unknown; state?: unknown; warnings?: string[] }
 
 interface RenderLifecycleSnapshot {
   statusJobs: StatusJob[];
-  queueJobs: QueueJob[];
   stateCounts: unknown;
 }
 
@@ -51,19 +49,21 @@ function statusResult(receiptsRoot: string | undefined, snapshot: RenderLifecycl
 }
 
 function queueResult(receiptsRoot: string | undefined, snapshot: RenderLifecycleSnapshot): MotionDebugResult {
-  const failedCount = snapshot.queueJobs.filter((job) => job.state === "failed").length;
-  const actionableCount = snapshot.queueJobs.filter((job) => job.availableActions.length > 0).length;
+  // Keep the response fields for existing clients. The coordinator owns live job controls.
+  const jobs = snapshot.statusJobs.map((job) => ({ ...job, availableActions: [] }));
+  const actionableCount = 0;
+  const failedCount = jobs.filter((job) => job.state === "failed").length;
   return {
     ok: true,
     visibleState: {
-      panel: "render", operation: "render.queue", jobCount: snapshot.queueJobs.length,
+      panel: "render", operation: "render.queue", jobCount: jobs.length,
       actionableCount, failedCount, stateCounts: snapshot.stateCounts
     },
     result: {
-      ok: true, ...(receiptsRoot ? { receiptsRoot } : {}), jobCount: snapshot.queueJobs.length,
-      actionableCount, failedCount, stateCounts: snapshot.stateCounts, jobs: snapshot.queueJobs
+      ok: true, ...(receiptsRoot ? { receiptsRoot } : {}), jobCount: jobs.length,
+      actionableCount, failedCount, stateCounts: snapshot.stateCounts, jobs
     },
-    warnings: snapshot.queueJobs.flatMap((job) => job.warnings ?? [])
+    warnings: jobs.flatMap((job) => job.warnings ?? [])
   };
 }
 

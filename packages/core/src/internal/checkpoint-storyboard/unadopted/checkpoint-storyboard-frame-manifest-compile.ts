@@ -1,5 +1,5 @@
-import { canonicalJson, canonicalJsonSha256 } from "../../canonical-json";
-import { exactArray, exactRecord, freeze, sha256, snapshotCheckpointStoryboardData } from "./checkpoint-storyboard-data";
+import { canonicalJson, canonicalJsonSha256 } from "../../../canonical-json";
+import { exactArray, exactRecord, freeze, sha256, snapshotCheckpointStoryboardData } from "../checkpoint-storyboard-data";
 import { frameIndexAtUs, frameTimeUs, readFrameCheckpointManifestRequest, readFrameCheckpointOutputAppend } from "./checkpoint-storyboard-frame-manifest-read";
 import {
   FRAME_CHECKPOINT_EVALUATOR_VERSION,

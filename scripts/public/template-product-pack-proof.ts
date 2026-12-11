@@ -83,11 +83,10 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
 const sourcePackRoot = resolve(optionValue("--template-root") ?? join(repoRoot, "templates", "shellx-product-pack"));
 const requestedOutRoot = optionValue("--out");
-const profileScratchRoot = requestedOutRoot ? null : await preparePrivateRepoScratch(repoRoot);
 const outRoot = requestedOutRoot
   ? resolve(requestedOutRoot)
-  : join(profileScratchRoot, "template-product-pack-proof");
-if (profileScratchRoot) await assertPrivateRepoScratchPath(repoRoot, outRoot);
+  : join(await preparePrivateRepoScratch(repoRoot), "template-product-pack-proof");
+if (!requestedOutRoot) await assertPrivateRepoScratchPath(repoRoot, outRoot);
 // Most proof encodes finish inside the product governor's normal one-second sampling period. That
 // interval is appropriate for long jobs but recorded only process-start RSS for those short
 // encodes, making the checked per-family cap look far smaller than the real FFmpeg process tree.

@@ -24,7 +24,6 @@ export default defineConfig({
     ],
     setupFiles: ["./scripts/public/vitest-setup-job-stores.ts"],
     fileParallelism: false,
-    minWorkers: 1,
     maxWorkers: 1,
     testTimeout: 45_000,
     hookTimeout: 45_000

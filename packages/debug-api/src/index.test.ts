@@ -17494,7 +17494,7 @@ describe("motion debug API", () => {
     }
   });
 
-  itLinux("summarizes render queue jobs with available actions", async () => {
+  itLinux("summarizes render queue history with annotation lineage and empty actions", async () => {
     const tempRoot = await mkdtemp(join(tmpdir(), "shellx-motion-debug-render-queue-"));
     const receiptsRoot = join(tempRoot, "receipts");
     const queued = debugReceipt({
@@ -17562,7 +17562,7 @@ describe("motion debug API", () => {
           panel: "render",
           operation: "render.queue",
           jobCount: 3,
-          actionableCount: 3,
+          actionableCount: 0,
           failedCount: 1,
           stateCounts: { pending: 1, running: 0, succeeded: 0, failed: 1, cancelled: 1, skipped: 0 }
         });
@@ -17570,16 +17570,14 @@ describe("motion debug API", () => {
           ok: true,
           receiptsRoot,
           jobCount: 3,
-          actionableCount: 3,
+          actionableCount: 0,
           failedCount: 1,
           stateCounts: { pending: 1, running: 0, succeeded: 0, failed: 1, cancelled: 1, skipped: 0 },
           jobs: expect.arrayContaining([
             expect.objectContaining({
               receiptId: "render-queued-panel",
               state: "cancelled",
-              availableActions: [
-                { id: "retry", command: "motion.render.retry", receiptId: "render-queued-panel" }
-              ],
+              availableActions: [],
               control: expect.objectContaining({ cancelReceiptId: "render-cancel-panel", reason: "stop queued" })
             }),
             expect.objectContaining({
@@ -17590,9 +17588,7 @@ describe("motion debug API", () => {
                 status: "failed",
                 code: "visual_regression_failed"
               },
-              availableActions: [
-                { id: "retry", command: "motion.render.retry", receiptId: "render-failed-panel" }
-              ]
+              availableActions: []
             }),
             expect.objectContaining({
               receiptId: "render-retry-panel",
@@ -17628,9 +17624,7 @@ describe("motion debug API", () => {
                 lastEventAt: "2026-07-01T00:00:04.000Z",
                 reconnectCursor: { receiptId: "render-retry-panel", sinceSeq: 4 }
               },
-              availableActions: [
-                { id: "cancel", command: "motion.render.cancel", receiptId: "render-retry-panel" }
-              ],
+              availableActions: [],
               control: expect.objectContaining({ retryOfReceiptId: "render-failed-panel", retryAttempt: 1 })
             })
           ])

@@ -43,6 +43,38 @@ describe("shipping reachability", () => {
     expect(result.inspected).toBe(4);
   });
 
+  it("uses packed export targets and retains the closure of a packed host subpath and bin", async () => {
+    const root = await fixtureTree();
+    await write(root, "packages/p/package.json", JSON.stringify({
+      name: "@fixture/p",
+      exports: { ".": "./src/index.ts", "./internal/workspace-only": "./src/orphan.ts" },
+      bin: { tool: "./dist/tool.js" },
+      publishConfig: {
+        exports: {
+          ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+          "./internal/host": { default: "./dist/host.js" }
+        }
+      }
+    }));
+    await write(root, "packages/p/src/host.ts", 'export { probe } from "./held-probe.js";\n');
+    await write(root, "packages/p/src/tool.ts", "export const tool = 1;\n");
+
+    expect(inspectShippingReachability(root).orphans).toEqual(["packages/p/src/orphan.ts"]);
+  });
+
+  it("does not invent a source index entry when the installed export map blocks it", async () => {
+    const root = await fixtureTree();
+    await write(root, "packages/p/package.json", JSON.stringify({
+      name: "@fixture/p",
+      exports: { ".": "./src/index.ts" },
+      publishConfig: { exports: { ".": null } }
+    }));
+
+    expect(inspectShippingReachability(root).orphans.sort()).toEqual([
+      "packages/p/src/held-probe.ts", "packages/p/src/index.ts", "packages/p/src/orphan.ts", "packages/p/src/used.ts"
+    ]);
+  });
+
   it("does not count a module the selection manifest withholds, and still reports the rest", async () => {
     const root = await fixtureTree({
       excludeWithin: [

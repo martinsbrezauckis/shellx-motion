@@ -6,8 +6,8 @@ import { HDR10_PQ_DIRECT_FINAL_MAX_FFPROBE_BYTES, HDR10_PQ_DIRECT_FINAL_MAX_OUTP
 import { createHdr10PqDirectFinalDeadline, isHdr10PqDirectFinalJob, type Hdr10PqDirectFinalJob } from "./hdr10-pq-direct-final-job.js";
 import { HDR10_PQ_FFPROBE_PIPE_ARGS, HDR10_PQ_FFPROBE_QUERY, verifyHdr10PqFfprobeObservation } from "./hdr10-pq-ffprobe.js";
 import { assertHdr10PqExactBundleChildren, assertHdr10PqPinnedStagedFileCurrent, closeHdr10PqPinnedStagedFile, hashHdr10PqPinnedStagedFile, openHdr10PqPinnedStagedFile, readHdr10PqPinnedStagedFile, type Hdr10PqPinnedStagedFile } from "./hdr10-pq-staged-file.js";
-import { resolveFfprobeExecutable, type FfmpegCommand } from "./index.js";
-import { startStreamingFfmpegProcess, type StreamingFfmpegProcess, type StreamingFfmpegProcessFactory } from "./streaming-process.js";
+import { resolveFfprobeExecutable, type FfmpegCommand } from "../../index.js";
+import { startStreamingFfmpegProcess, type StreamingFfmpegProcess, type StreamingFfmpegProcessFactory } from "../../streaming-process.js";
 import { join } from "node:path";
 
 type Services = { readonly resolveRoute: typeof resolveGpuScene3dGltfPbrHdr10Route; readonly startProcess: StreamingFfmpegProcessFactory; };

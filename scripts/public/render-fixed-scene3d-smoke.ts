@@ -3,6 +3,7 @@ import { readFile, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../packages/cli/src/main";
+import { readField, readStreamedBrowserFrames } from "./render-rich-smoke-evidence";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const packageRoot = join(repoRoot, "fixtures", "packages", "fixed-scene3d");
@@ -25,13 +26,13 @@ assert(render.ok, `Fixed scene3d render failed: ${JSON.stringify(render, null, 2
 assert.equal(readField(render, "lane"), "ffmpeg");
 assert.equal(readField(render, "frameLane"), "browser");
 assert.equal(readField(render, "preset"), "mp4-h264");
-assert.equal(readField(readField(render, "frames"), "count"), 29);
+const receipt = readField(render, "receipt");
+const frames = readStreamedBrowserFrames(receipt, 29);
 await stat(outputPath);
 const bytes = await readFile(outputPath);
 assert.equal(bytes.subarray(4, 8).toString("ascii"), "ftyp");
 
-const frameReceipt = readField(render, "frameReceipt");
-const scenes3d = readField(readField(frameReceipt, "output"), "scenes3d");
+const scenes3d = readField(frames.output, "scenes3d");
 assert.deepEqual(readField(scenes3d, "layers"), [{
   layerId: "product-stage",
   objectCount: 4,
@@ -75,15 +76,11 @@ console.log(JSON.stringify({
   packageRoot,
   outputPath,
   bytes: bytes.byteLength,
-  frames: readField(readField(render, "frames"), "count"),
+  frames: frames.count,
+  receiptPath: readField(render, "receiptPath"),
   scene3dEvidence: scenes3d,
   quality: {
     framePath: readField(quality, "framePath"),
     visualDiff: readField(quality, "visualDiff")
   }
 }, null, 2));
-
-function readField(value: unknown, key: string): unknown {
-  assert(typeof value === "object" && value !== null && !Array.isArray(value), `Expected object while reading ${key}.`);
-  return Reflect.get(value, key);
-}

@@ -161,7 +161,7 @@ describe("published Motion surface matrix", () => {
   });
 
   it("keeps every action's mutation truth equal to its registered Debug calls", () => {
-    const contractsByCommand = new Map(DEBUG_COMMAND_CONTRACTS.map((contract) => [contract.command, contract]));
+    const contractsByCommand = new Map<string, (typeof DEBUG_COMMAND_CONTRACTS)[number]>(DEBUG_COMMAND_CONTRACTS.map((contract) => [contract.command, contract]));
 
     for (const action of ACTIONS) {
       const missingCalls = action.calls.filter((call) => !contractsByCommand.has(call));

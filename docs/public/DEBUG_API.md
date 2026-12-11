@@ -4,9 +4,9 @@ ShellX Motion's typed command authority is the local Debug API and its HTTP, Web
 transports. The CLI and local SDK are deliberately bounded projections, not universal command
 mirrors. The machine source of truth is `schemas/debug.json`; the complete generated command index is
 [`DEBUG_API_COMMANDS.md`](DEBUG_API_COMMANDS.md). Agent-oriented argument examples live in
-[`../../skill/shellx-motion/references/cli.md`](../../skill/shellx-motion/references/cli.md), with
+[CLI examples](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/cli.md), with
 render path and retention rules in
-[`output-ownership.md`](../../skill/shellx-motion/references/output-ownership.md).
+[`output-ownership.md`](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/output-ownership.md).
 
 ## Surface matrix
 
@@ -42,9 +42,9 @@ limits are in [`DEBUG_API_COMMANDS.md`](DEBUG_API_COMMANDS.md#debug-coverage-gat
 Three existing Debug/MCP-only families need exact authority and identity handling beyond the generated
 argument table:
 
-- [Checkpoint storyboard records](../../skill/shellx-motion/references/checkpoint-storyboard.md): host-sealed record-store lifecycle, not package authoring or delivery.
-- [Timeline relations](../../skill/shellx-motion/references/timeline-relations.md): host-rooted copy-on-write relation bindings with explicit current renderer refusal.
-- [Timeline relation-actions](../../skill/shellx-motion/references/timeline-relation-actions.md): host-rooted copy-on-write definitions and exact-base materialization.
+- [Checkpoint storyboard records](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/checkpoint-storyboard.md): host-sealed record-store lifecycle, not package authoring or delivery.
+- [Timeline relations](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/timeline-relations.md): host-rooted copy-on-write relation bindings with explicit current renderer refusal.
+- [Timeline relation-actions](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/timeline-relation-actions.md): host-rooted copy-on-write definitions and exact-base materialization.
 
 They have no CLI, local-SDK, or Action route. Follow each guide's tier, root, output, identity, receipt,
 and non-render boundary; the generated [`DEBUG_API_COMMANDS.md`](DEBUG_API_COMMANDS.md) remains the

@@ -20,6 +20,18 @@ export interface AudioQualityThresholds {
 
 export type AudioQualityEvaluation = { ok: true } | { ok: false; message: string };
 
+export function pickAudioQualityThresholds(input: AudioQualityThresholds): AudioQualityThresholds {
+  return {
+    maxPeakDb: input.maxPeakDb,
+    minPeakDb: input.minPeakDb,
+    minMeanDb: input.minMeanDb,
+    minIntegratedLoudnessLufs: input.minIntegratedLoudnessLufs,
+    maxIntegratedLoudnessLufs: input.maxIntegratedLoudnessLufs,
+    maxTruePeakDbtp: input.maxTruePeakDbtp,
+    maxLoudnessRangeLu: input.maxLoudnessRangeLu
+  };
+}
+
 export function audioQualityMeasurementRequired(policy: AudioQualityThresholds): boolean {
   return Object.values(policy).some((value) => value !== undefined);
 }

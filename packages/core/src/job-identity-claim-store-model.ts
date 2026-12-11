@@ -1,4 +1,4 @@
-import type { Stats } from "node:fs";
+import type { BigIntStats, Stats } from "node:fs";
 import { canonicalJson } from "./canonical-json";
 import { motionJobOwnerKey } from "./job-id-file";
 import { isMotionJobLeaseRunNonce } from "./job-lease-run-storage";
@@ -95,15 +95,17 @@ export interface StoredState extends StoredPointer {
   readonly phase: MotionJobIdentityClaimPhase;
 }
 
+export type ClaimEntryStats = Stats | BigIntStats;
+
 export type PointerRead =
   | Readonly<{ kind: "missing" }>
   | Readonly<{ kind: "invalid" }>
-  | Readonly<{ kind: "pointer"; pointer: StoredPointer; metadata: Stats }>;
+  | Readonly<{ kind: "pointer"; pointer: StoredPointer; metadata: ClaimEntryStats }>;
 
 export type CurrentRead =
   | Readonly<{ kind: "missing" }>
   | Readonly<{ kind: "invalid" }>
-  | Readonly<{ kind: "current"; pointer: StoredPointer; pointerMetadata: Stats; state: StoredState }>;
+  | Readonly<{ kind: "current"; pointer: StoredPointer; pointerMetadata: ClaimEntryStats; state: StoredState }>;
 
 export function claimIdentity(callerId: unknown, jobId: unknown): ClaimIdentity {
   const normalizedCallerId = assertCallerId(callerId);

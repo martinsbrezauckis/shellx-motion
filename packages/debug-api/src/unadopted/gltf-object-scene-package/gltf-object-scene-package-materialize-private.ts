@@ -3,8 +3,8 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { compareCodeUnits } from "@shellx-motion/core";
 import { snapshotCheckpointStoryboardData } from "@shellx-motion/core/internal/checkpoint-storyboard-scalar-spatial-materializer";
-import { commitPackageEdit, PackageEditTransactionError } from "../package-edit-transaction.js";
-import { samePackageEditTreeSnapshot, snapshotPackageEditTree } from "../package-edit-tree-snapshot.js";
+import { commitPackageEdit, PackageEditTransactionError } from "../../domains/package-edit-transaction.js";
+import { samePackageEditTreeSnapshot, snapshotPackageEditTree } from "../../domains/package-edit-tree-snapshot.js";
 import {
   createC7A3fReceipt,
   createC7A3fSidecar,

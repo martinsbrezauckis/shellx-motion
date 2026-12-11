@@ -11,6 +11,8 @@ pnpm start -- \
   --render-output-root /absolute/path/to/renders
 ```
 
+Use a dedicated directory for these roots, never your home folder, a drive root, the repository root or a shared temp folder.
+
 Motion opens the local Workbench already unlocked. Choose **Connections** in the top navigation.
 That page is the setup surface for people who do not want to edit configuration files:
 
@@ -135,7 +137,8 @@ token:
 Authorization: Bearer <local-access-key>
 ```
 
-The server is loopback-only. Its normal Start Motion grant allows local render work but does not
-enable remote publishing. Package creation and copy-on-write editing are available only with both
-authoring roots set at server launch. Advanced hosts can still launch the server directly with a
-narrower tier; see [Agent integration](agent-integration.md).
+The loopback-only Start Motion launcher grants a local `write_local` ceiling by default. Local
+render requests still need the relevant render roots or human Browse grants. Package creation and
+copy-on-write editing require both authoring roots at server launch. Remote publishing stays
+disabled. Advanced hosts can launch the server directly with a narrower tier. See
+[Agent integration](agent-integration.md).

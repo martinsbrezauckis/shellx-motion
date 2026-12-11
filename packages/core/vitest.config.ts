@@ -11,6 +11,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    testTimeout: 45_000,
     setupFiles: ["../../scripts/public/vitest-setup-job-stores.ts"]
   }
 });

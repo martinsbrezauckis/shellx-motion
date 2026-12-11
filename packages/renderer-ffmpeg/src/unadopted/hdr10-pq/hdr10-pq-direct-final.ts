@@ -17,8 +17,8 @@ import { HDR10_PQ_DIRECT_FINAL_MAX_FFPROBE_BYTES, HDR10_PQ_DIRECT_FINAL_MAX_OUTP
 import { assertHdr10PqOutputDisjoint } from "./hdr10-pq-output-topology.js";
 import { createHdr10PqDirectFinalDeadline, isHdr10PqDirectFinalJob, type Hdr10PqDirectFinalJob } from "./hdr10-pq-direct-final-job.js";
 import { assertHdr10PqExactBundleChildren, assertHdr10PqNoFollowStagedFileSupport, assertHdr10PqPinnedStagedFileCurrent, closeHdr10PqPinnedStagedFile, copyHdr10PqPinnedStagedFileExclusive, hashHdr10PqPinnedStagedFile, type Hdr10PqPinnedStagedFile, openHdr10PqPinnedStagedFile, removeHdr10PqPinnedStagedFile, writeHdr10PqExclusiveStagedReceipt } from "./hdr10-pq-staged-file.js";
-import { resolveFfmpegExecutable, resolveFfprobeExecutable, type FfmpegCommand } from "./index.js";
-import { startStreamingFfmpegProcess, type StreamingFfmpegProcess, type StreamingFfmpegProcessFactory } from "./streaming-process.js";
+import { resolveFfmpegExecutable, resolveFfprobeExecutable, type FfmpegCommand } from "../../index.js";
+import { startStreamingFfmpegProcess, type StreamingFfmpegProcess, type StreamingFfmpegProcessFactory } from "../../streaming-process.js";
 
 export type { Hdr10PqDirectFinalJob } from "./hdr10-pq-direct-final-job.js";
 export interface Hdr10PqDirectFinalInput { readonly schema: typeof HDR10_PQ_DIRECT_FINAL_SCHEMA; readonly pkg: MotionPackage; readonly outputDirectory: string; readonly job: Hdr10PqDirectFinalJob; }

@@ -90,7 +90,7 @@ assert(readObjectField(cutPlan, "mode", "cutPlan.mode") === "rendered_media", "C
 const cutOperations = readArray(readObjectField(cutPlan, "operations", "cutPlan.operations"));
 const cutRenderedMedia = readObject(readObjectField(cutOperations[0], "renderedMedia", "cutPlan.operations[0].renderedMedia"), "cutPlan renderedMedia");
 assert(
-  JSON.stringify(readObjectField(cutRenderedMedia, "handle", "cutPlan renderedMedia.handle")) === JSON.stringify(result.artifactHandle?.reference),
+  JSON.stringify(readObjectField(cutRenderedMedia, "handle", "cutPlan renderedMedia.handle")) === JSON.stringify(readObjectField(result.artifactHandle, "reference", "result.artifactHandle.reference")),
   "Canvas MP4 Cut plan must reuse the attested artifact handle."
 );
 

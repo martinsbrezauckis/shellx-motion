@@ -616,7 +616,8 @@ function assertPublicCapabilityFamilies(
     const authorityId = expectedAuthority?.id;
     if (family.title !== title) errors.push(`${id}: title must be ${JSON.stringify(title)}.`);
     const documentation = asRecord(family.documentation);
-    if (documentation?.path !== documentationPath || documentation.anchor !== documentationAnchor) {
+    if (typeof documentationPath !== "string" || typeof documentationAnchor !== "string"
+      || documentation?.path !== documentationPath || documentation.anchor !== documentationAnchor) {
       errors.push(`${id}: documentation must be ${documentationPath}#${documentationAnchor}.`);
     } else {
       const path = resolve(root, documentationPath);
@@ -624,7 +625,8 @@ function assertPublicCapabilityFamilies(
       else if (!markdownContainsAnchor(readFileSync(path, "utf8"), documentationAnchor)) errors.push(`${id}: public documentation source has no #${documentationAnchor} heading: ${documentationPath}.`);
     }
     const authority = asRecord(family.machineAuthority);
-    if (authority?.path !== authorityPath || authority.kind !== authorityKind || authority.id !== authorityId) {
+    if (typeof authorityPath !== "string" || typeof authorityKind !== "string" || typeof authorityId !== "string"
+      || authority?.path !== authorityPath || authority.kind !== authorityKind || authority.id !== authorityId) {
       errors.push(`${id}: machineAuthority must be ${authorityPath}:${authorityKind}:${authorityId}.`);
     } else if (authorityPath === ACTIONS_SCHEMA_PATH && !actionIds.has(authorityId)) {
       errors.push(`${id}: machine authority action is absent from ${ACTIONS_SCHEMA_PATH}: ${authorityId}.`);

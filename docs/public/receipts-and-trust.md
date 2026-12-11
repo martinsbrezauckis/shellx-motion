@@ -192,9 +192,12 @@ that hardware probe, its receipt's `encoderProbe` records `hardwareAvailable`, t
 `selectedHardwareEncoder`. If a hardware encode fails mid-run, Motion retries the
 software encoder and records the fallback. A machine with no hardware acceleration
 passes with `hardwareAvailable: false`, so software rendering is stated as such
-rather than misreported as GPU support. A render that deliberately forces software
-(or does not run the probe) simply reports its software `encoder` without an
-`encoderProbe` block.
+rather than misreported as GPU support. For streamed, segmented, or materialized FFmpeg
+video delivery with a hardware-capable preset, pass `--force-software-encode` to CLI
+`render` or set the encoder host's `SHELLX_MOTION_FORCE_SOFTWARE_ENCODE` to `1`, `true`,
+or `yes` (case-insensitive). The setting selects software encoding. Frame rasterization
+still uses the chosen `--frame-lane`. When hardware probing is skipped, check the receipt's
+`encoder` field. It omits the `encoderProbe` block.
 
 ## Where receipts live
 
@@ -203,7 +206,8 @@ written back into the **source** package.
 
 | Command | Receipt destination |
 |---|---|
-| `template apply`, `template media-replace`, `render-batch` | `<--out package>/receipts/` — these produce a package, and the receipt goes inside the package they wrote. |
+| `template apply`, `template media-replace` | The output package contains the receipt beneath `<out>/receipts/`. |
+| `render-batch` | The `--out` workspace contains sibling `packages/`, `render/`, and `receipts/` directories. The aggregate `receipt` and `receiptPath` identify `<out>/receipts/batch-render.receipt.json`. Read the per-row `jobs[].receiptPath` and `jobs[].planReceiptPath` when present. Row plans use `<packageId>.batch-row.receipt.json`, rendered rows copy their receipt to `<packageId>.render.receipt.json`, and skipped rows may refer to a retained receipt. Prefer the returned paths. |
 | `preview` | Beside the frame, in the `--out` directory: `<packageId>-{native,browser,gpu}-preview.receipt.json`. GPU preview receipts additionally bind the bounded frame plan, verified adapter fingerprint, and governed resource evidence. |
 | `capture-browser` | A new, closed `--out` directory bundle: primary frame, capture receipt, and any requested trace/recording leaves publish together. `--catalog` is a separate post-capture observer; a catalog failure reports `captureCommitted: true` and does not invalidate the matching receipt/frame bundle. |
 

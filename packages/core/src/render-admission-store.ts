@@ -1,8 +1,6 @@
 /** Durable, owner-scoped admission class for one final-render job identity. */
-import { randomUUID } from "node:crypto";
-import { constants, type Stats } from "node:fs";
-import { link, lstat, open, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { readSettledBindingFile, writeNoClobber } from "./binding-journal-file";
 import { motionJobOwnerKey } from "./job-id-file";
 import { defaultMotionRuntimeRoot } from "./job-lease";
 import { assertMotionJobId } from "./job-registry";
@@ -96,8 +94,10 @@ export class MotionRenderAdmissionStore {
 
   private async readStored(callerId: string, jobId: string): Promise<{ kind: "missing" } | { kind: "invalid" } | { kind: "admission"; admission: MotionRenderAdmission }> {
     try {
-      await this.runtime.assertCurrent();
-      const raw = (await readBindingFile(this.pathFor(callerId, jobId))).toString("utf8");
+      const bytes = await readSettledBindingFile(
+        this.pathFor(callerId, jobId), MOTION_RENDER_ADMISSION_STORE_MAX_BYTES, () => this.runtime.assertCurrent()
+      );
+      const raw = bytes.toString("utf8");
       const parsed = parseStoredMotionRenderAdmissionBinding(JSON.parse(raw) as unknown);
       if (parsed.callerId !== callerId || parsed.jobId !== jobId || raw !== serializeStoredMotionRenderAdmissionBinding(parsed)) return { kind: "invalid" };
       return { kind: "admission", admission: parsed.admission };
@@ -116,67 +116,10 @@ function sameAdmission(left: MotionRenderAdmission, right: MotionRenderAdmission
   return left.mode === "legacy-planless" || (right.mode === "planned" && left.planFingerprint === right.planFingerprint);
 }
 
-async function writeNoClobber(path: string, serialized: string): Promise<boolean> {
-  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(temporary, serialized, { encoding: "utf8", flag: "wx", mode: 0o600 });
-    try {
-      await link(temporary, path);
-      return true;
-    } catch (error) {
-      if (isAlreadyExists(error)) return false;
-      throw error;
-    }
-  } finally {
-    await rm(temporary, { force: true }).catch(() => {});
-  }
-}
-
-async function readBindingFile(path: string): Promise<Buffer> {
-  const before = await lstat(path);
-  assertBindingFile(before);
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-  try {
-    const opened = await handle.stat();
-    assertBindingFile(opened);
-    if (!sameFile(before, opened)) throw new Error("Render admission binding changed before it was opened.");
-    const bytes = Buffer.allocUnsafe(opened.size + 1);
-    let offset = 0;
-    while (offset < bytes.byteLength) {
-      const { bytesRead } = await handle.read(bytes, offset, bytes.byteLength - offset, offset);
-      if (bytesRead === 0) break;
-      offset += bytesRead;
-    }
-    const after = await handle.stat();
-    const lexicalAfter = await lstat(path);
-    if (offset !== opened.size || !sameFile(opened, after) || !sameFile(after, lexicalAfter) || lexicalAfter.isSymbolicLink()) throw new Error("Render admission binding changed while it was read.");
-    assertBindingFile(after);
-    assertBindingFile(lexicalAfter);
-    return bytes.subarray(0, offset);
-  } finally {
-    await handle.close();
-  }
-}
-
-function assertBindingFile(metadata: Stats): void {
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || !Number.isSafeInteger(metadata.size)
-    || metadata.size < 2 || metadata.size > MOTION_RENDER_ADMISSION_STORE_MAX_BYTES) {
-    throw new Error("Render admission binding must be a bounded single-link regular non-symlink file.");
-  }
-}
-
 function assertCallerId(value: unknown): string {
   return opaqueText(value, "Render admission callerId", 1, 256, CALLER_ID);
 }
 
-function isAlreadyExists(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException | undefined)?.code === "EEXIST";
-}
-
 function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
-}
-
-function sameFile(left: Stats, right: Stats): boolean {
-  return left.dev === right.dev && left.ino === right.ino && left.size === right.size && left.mtimeMs === right.mtimeMs;
 }

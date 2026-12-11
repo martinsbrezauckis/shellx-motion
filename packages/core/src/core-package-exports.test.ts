@@ -102,13 +102,15 @@ describe("Core packed package exports", () => {
     }));
   });
 
-  it("keeps private prototype directories outside source and packed export maps", () => {
+  it("allows only the frame/checkpoint manifest as a source export from nonshipping directories", () => {
     const manifest = coreManifest();
     const sourceExportTargets = collectStringExportTargets(manifest.exports);
     const packedExportTargets = collectStringExportTargets(manifest.publishConfig.exports);
+    const privateDirectory = /\/(?:unadopted|private)\//u;
     expect(sourceExportTargets).toEqual(expect.arrayContaining(["./src/index.ts"]));
-    expect(sourceExportTargets.every((target) => !target.includes("/unadopted/") && !target.includes("/private/"))).toBe(true);
-    expect(packedExportTargets.every((target) => !target.includes("/unadopted/") && !target.includes("/private/"))).toBe(true);
+    expect(sourceExportTargets.filter((target) => privateDirectory.test(target)))
+      .toEqual([manifest.exports["./internal/checkpoint-storyboard-frame-manifest"]]);
+    expect(packedExportTargets.filter((target) => privateDirectory.test(target))).toEqual([]);
   });
 
   it("ships the lookup-only admitted-execution internal subpath with publishConfig parity", () => {
@@ -152,7 +154,7 @@ describe("Core packed package exports", () => {
   it("keeps the unadopted deterministic frame/checkpoint manifest source-only", () => {
     const manifest = coreManifest();
     expect(manifest.exports["./internal/checkpoint-storyboard-frame-manifest"])
-      .toBe("./src/internal/checkpoint-storyboard/checkpoint-storyboard-frame-manifest.ts");
+      .toBe("./src/internal/checkpoint-storyboard/unadopted/checkpoint-storyboard-frame-manifest.ts");
     expect(manifest.publishConfig.exports).not.toHaveProperty("./internal/checkpoint-storyboard-frame-manifest");
   });
 

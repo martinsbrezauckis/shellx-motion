@@ -5,10 +5,8 @@
  * durable before events.  Existing legacy registry records remain untouched.  Exact canonical
  * replays are idempotent; a different complete plan refuses without overwriting the first one.
  */
-import { randomUUID } from "node:crypto";
-import { constants, type Stats } from "node:fs";
-import { link, lstat, open, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { readSettledBindingFile, writeNoClobber } from "./binding-journal-file";
 import { motionJobOwnerKey } from "./job-id-file";
 import { defaultMotionRuntimeRoot } from "./job-lease";
 import { assertMotionJobId } from "./job-registry";
@@ -120,8 +118,10 @@ export class MotionRenderPlanStore {
 
   private async readStored(callerId: string, jobId: string): Promise<{ kind: "missing" } | { kind: "invalid" } | { kind: "plan"; plan: MotionRenderPlan }> {
     try {
-      await this.runtime.assertCurrent();
-      const raw = (await readPlanFile(this.pathFor(callerId, jobId))).toString("utf8");
+      const bytes = await readSettledBindingFile(
+        this.pathFor(callerId, jobId), MOTION_RENDER_PLAN_STORE_MAX_BYTES, () => this.runtime.assertCurrent()
+      );
+      const raw = bytes.toString("utf8");
       const parsed = parseStoredMotionRenderPlanBinding(JSON.parse(raw) as unknown);
       if (parsed.callerId !== callerId || parsed.jobId !== jobId || raw !== serializeStoredMotionRenderPlanBinding(parsed)) return { kind: "invalid" };
       return { kind: "plan", plan: parsed.plan };
@@ -135,69 +135,8 @@ function samePlan(existing: MotionRenderPlan, incoming: MotionRenderPlan, incomi
   return existing.fingerprint === incoming.fingerprint && serializeMotionRenderPlan(existing) === incomingBytes;
 }
 
-async function writeNoClobber(path: string, serialized: string): Promise<boolean> {
-  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(temporary, serialized, { encoding: "utf8", flag: "wx", mode: 0o600 });
-    try {
-      // `link` is atomic and refuses EEXIST; rename could overwrite the prior immutable binding.
-      await link(temporary, path);
-      return true;
-    } catch (error) {
-      if (isAlreadyExists(error)) return false;
-      throw error;
-    }
-  } finally {
-    await rm(temporary, { force: true }).catch(() => {});
-  }
-}
-
-/** Read a direct private-root child without following a leaf symlink or accepting replacement. */
-async function readPlanFile(path: string): Promise<Buffer> {
-  const before = await lstat(path);
-  assertPlanFile(before);
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-  try {
-    const opened = await handle.stat();
-    assertPlanFile(opened);
-    if (!sameFile(before, opened)) throw new Error("Render plan binding changed before it was opened.");
-    const bytes = Buffer.allocUnsafe(opened.size + 1);
-    let offset = 0;
-    while (offset < bytes.byteLength) {
-      const { bytesRead } = await handle.read(bytes, offset, bytes.byteLength - offset, offset);
-      if (bytesRead === 0) break;
-      offset += bytesRead;
-    }
-    const after = await handle.stat();
-    const lexicalAfter = await lstat(path);
-    if (offset !== opened.size || !sameFile(opened, after) || !sameFile(after, lexicalAfter) || lexicalAfter.isSymbolicLink()) {
-      throw new Error("Render plan binding changed while it was read.");
-    }
-    assertPlanFile(after);
-    assertPlanFile(lexicalAfter);
-    return bytes.subarray(0, offset);
-  } finally {
-    await handle.close();
-  }
-}
-
-function assertPlanFile(metadata: Stats): void {
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || !Number.isSafeInteger(metadata.size)
-    || metadata.size < 2 || metadata.size > MOTION_RENDER_PLAN_STORE_MAX_BYTES) {
-    throw new Error("Render plan binding must be a bounded single-link regular non-symlink file.");
-  }
-}
-
 function assertCallerId(value: unknown): string {
   return opaqueText(value, "Render plan callerId", 1, 256, CALLER_ID);
-}
-
-function sameFile(left: Stats, right: Stats): boolean {
-  return left.dev === right.dev && left.ino === right.ino && left.size === right.size && left.mtimeMs === right.mtimeMs;
-}
-
-function isAlreadyExists(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException | undefined)?.code === "EEXIST";
 }
 
 function isMissing(error: unknown): boolean {

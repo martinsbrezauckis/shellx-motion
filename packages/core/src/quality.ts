@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { open } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
 import {
   createMotionDensityAccumulator,
@@ -8,8 +6,12 @@ import {
   type MotionDensityReport
 } from "./motion-density";
 import { motionDensityWarnings } from "./motion-density-warnings";
-import { crc32, decodePngRgba, MAX_MOTION_PNG_ENCODED_BYTES } from "./png-rgba-decode";
+import { crc32, decodePngRgba } from "./png-rgba-decode";
 import { inspectRgba } from "./png-quality-stats";
+import { readBoundedPngFile } from "./png-inspection";
+import { hashBuffer } from "./receipts";
+
+export { inspectPngBuffer, inspectPngFile, inspectPngFileRegion, inspectPngRegionBuffer } from "./png-inspection";
 
 export interface PngQuality {
   ok: true;
@@ -120,51 +122,9 @@ export interface FrameSequenceQualityPolicy {
   motion?: MotionDensityPolicy;
 }
 
-export async function inspectPngFile(path: string): Promise<PngQualityResult> {
-  try {
-    return inspectPngBuffer(await readBoundedPngFile(path));
-  } catch (error) {
-    return {
-      ok: false,
-      code: "invalid_png",
-      message: `Unable to read frame ${path}: ${error instanceof Error ? error.message : String(error)}`
-    };
-  }
-}
-
-export async function inspectPngFileRegion(path: string, region: PngRegion): Promise<PngQualityResult> {
-  return inspectPngRegionBuffer(await readBoundedPngFile(path), region);
-}
-
 export async function comparePngFiles(actualPath: string, expectedPath: string, options: PngCompareOptions = {}): Promise<PngVisualDiffResult> {
   const [actual, expected] = await Promise.all([readBoundedPngFile(actualPath), readBoundedPngFile(expectedPath)]);
   return comparePngBuffers(actual, expected, options);
-}
-
-/** A descriptor-bound read whose allocation and every read stay inside the encoded PNG ceiling. */
-async function readBoundedPngFile(path: string): Promise<Buffer> {
-  const handle = await open(path, "r");
-  try {
-    const initial = await handle.stat();
-    if (!initial.isFile()) throw new Error("PNG frame must be a regular file.");
-    if (!Number.isSafeInteger(initial.size) || initial.size > MAX_MOTION_PNG_ENCODED_BYTES) {
-      throw new Error(`PNG encoded bytes exceed the ${MAX_MOTION_PNG_ENCODED_BYTES}-byte frame budget.`);
-    }
-    const bytes = Buffer.allocUnsafe(initial.size);
-    let offset = 0;
-    while (offset < bytes.length) {
-      const result = await handle.read(bytes, offset, bytes.length - offset, offset);
-      if (result.bytesRead === 0) throw new Error("PNG frame changed while it was read.");
-      offset += result.bytesRead;
-    }
-    const probe = Buffer.alloc(1);
-    if ((await handle.read(probe, 0, 1, offset)).bytesRead !== 0 || (await handle.stat()).size !== initial.size) {
-      throw new Error("PNG frame changed while it was read.");
-    }
-    return bytes;
-  } finally {
-    await handle.close();
-  }
 }
 
 export function comparePngBuffers(actualPng: Buffer, expectedPng: Buffer, options: PngCompareOptions = {}): PngVisualDiffResult {
@@ -293,34 +253,6 @@ function calculateSsimWindow(input: {
   const denominator = (actualMean ** 2 + expectedMean ** 2 + c1) * (actualVariance + expectedVariance + c2);
   if (denominator === 0) return 1;
   return Math.max(-1, Math.min(1, numerator / denominator));
-}
-
-export function inspectPngBuffer(png: Buffer): PngQualityResult {
-  try {
-    const decoded = decodePngRgba(png);
-    return inspectRgba(decoded, hashBuffer(png));
-  } catch (error) {
-    return {
-      ok: false,
-      code: "invalid_png",
-      message: error instanceof Error ? error.message : String(error)
-    };
-  }
-}
-
-export function inspectPngRegionBuffer(png: Buffer, region: PngRegion): PngQualityResult {
-  try {
-    const decoded = decodePngRgba(png);
-    const clipped = extractRgbaRegion(decoded, region);
-    return inspectRgba(clipped, hashBuffer(clipped.rgba));
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return {
-      ok: false,
-      code: message.startsWith("Invalid PNG region") ? "invalid_region" : "invalid_png",
-      message
-    };
-  }
 }
 
 export function summarizeFrameQuality(frames: PngQuality[]): FrameQualitySummary {
@@ -615,33 +547,6 @@ function frameTimestamps(frameCount: number, durationMs: number, fps?: number): 
     : (durationMs > 0 ? (frameCount * 1000) / durationMs : 0);
   if (effectiveFps <= 0) return Array.from({ length: frameCount }, () => 0);
   return Array.from({ length: frameCount }, (_, index) => (index * 1000) / effectiveFps);
-}
-
-function extractRgbaRegion(
-  input: { width: number; height: number; rgba: Buffer },
-  region: PngRegion
-): { width: number; height: number; rgba: Buffer } {
-  if (!Number.isInteger(region.x) || !Number.isInteger(region.y) || !Number.isInteger(region.width) || !Number.isInteger(region.height)) {
-    throw new Error("Invalid PNG region: x, y, width, and height must be integers.");
-  }
-  if (region.x < 0 || region.y < 0 || region.width <= 0 || region.height <= 0) {
-    throw new Error("Invalid PNG region: x and y must be non-negative, width and height must be positive.");
-  }
-  if (region.x + region.width > input.width || region.y + region.height > input.height) {
-    throw new Error(`Invalid PNG region: ${region.x},${region.y} ${region.width}x${region.height} exceeds ${input.width}x${input.height}.`);
-  }
-
-  const rgba = Buffer.alloc(region.width * region.height * 4);
-  for (let y = 0; y < region.height; y += 1) {
-    const sourceStart = ((region.y + y) * input.width + region.x) * 4;
-    const sourceEnd = sourceStart + region.width * 4;
-    input.rgba.copy(rgba, y * region.width * 4, sourceStart, sourceEnd);
-  }
-  return { width: region.width, height: region.height, rgba };
-}
-
-function hashBuffer(buffer: Buffer): string {
-  return createHash("sha256").update(buffer).digest("hex");
 }
 
 // ---------------------------------------------------------------------------------------------

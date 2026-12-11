@@ -9,7 +9,7 @@ export {
   type GltfObjectScenePackageMaterializationPreparation,
   type GltfObjectScenePackageMaterializationReceipt,
   type GltfObjectScenePackageMaterializationResult,
-} from "../domains/gltf-object-scene-package-materialize-private/gltf-object-scene-package-materialize-private.js";
+} from "./gltf-object-scene-package-materialize-private.js";
 export {
   renderGltfObjectScenePackagePreviewAtUs,
   type GltfObjectScenePackagePreviewOptions,

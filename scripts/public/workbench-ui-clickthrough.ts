@@ -13,7 +13,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { chromium, type BrowserContext, type Locator, type Page } from "playwright-core";
+import { chromium, type APIResponse, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { motionBrowserExecutableVerificationProblem, resolveMotionBrowserExecutable } from "../../packages/core/src/index";
 import { startMotionDebugServer } from "../../packages/debug-server/src/index";
 import { createEffectModuleRegistryAuthority } from "../../packages/renderer-browser/src/effect-module-registry";
@@ -29,10 +29,9 @@ assert(canonicalVersionParts, `Expected a numeric canonical version, got ${JSON.
 const fixtureUpdateVersion = `${canonicalVersionParts[1]}.${canonicalVersionParts[2]}.${Number(canonicalVersionParts[3]) + 1}`;
 const fixtureRoot = join(repoRoot, "fixtures", "packages", "lower-third");
 const requestedEvidenceRoot = optionValue("--out");
-const profileScratchRoot = requestedEvidenceRoot ? null : await preparePrivateRepoScratch(repoRoot);
 const evidenceRoot = requestedEvidenceRoot
   ? resolve(requestedEvidenceRoot)
-  : join(profileScratchRoot, "workbench-ui-clickthrough", process.platform);
+  : join(await preparePrivateRepoScratch(repoRoot), "workbench-ui-clickthrough", process.platform);
 const capabilityToken = "ui-clickthrough-capability-token-000000000000000000000000";
 const workbenchBootstrapToken = "ui-clickthrough-bootstrap-token-000000000000000000000000";
 const tempRoot = await mkdtemp(join(await realpath(tmpdir()), "shellx-motion-ui-clickthrough-"));
@@ -283,7 +282,7 @@ const inventoryKeys = new Set(semanticInventory.map((control) => semanticControl
 assert.equal(inventoryKeys.size, semanticInventory.length, "Every semantic Workbench control needs one unique page/id identity.");
 const HUMAN_CONTROL_SELECTOR = "button, input:not([type='hidden']), select, textarea, a[href], [role='button'], [role='tab'], [role='link']";
 
-if (profileScratchRoot) await assertPrivateRepoScratchPath(repoRoot, evidenceRoot);
+if (!requestedEvidenceRoot) await assertPrivateRepoScratchPath(repoRoot, evidenceRoot);
 await rm(evidenceRoot, { recursive: true, force: true });
 await mkdir(evidenceRoot, { recursive: true, mode: 0o700 });
 await mkdir(receiptsRoot, { recursive: true, mode: 0o700 });
@@ -871,7 +870,7 @@ async function exerciseDocs(page: Page): Promise<void> {
   assert.deepEqual(pageIds, workbenchDocsCatalog.humanPageIds, "Workbench Docs navigation must exactly mirror the checked-in human catalog.");
   for (const pageId of workbenchDocsCatalog.agentPageIds) {
     assert(!pageIds.includes(pageId), `Agent-only documentation page ${pageId} leaked into the human Docs reader.`);
-    const response = await page.request.get(new URL(`/workbench/docs/page?id=${encodeURIComponent(pageId)}`, server.url).href, {
+    const response: APIResponse = await page.request.get(new URL(`/workbench/docs/page?id=${encodeURIComponent(pageId)}`, server.url).href, {
       headers: { authorization: `Bearer ${capabilityToken}` }
     });
     assert.equal(response.status(), 404, `Agent-only documentation page ${pageId} must remain refused by the human Docs endpoint.`);

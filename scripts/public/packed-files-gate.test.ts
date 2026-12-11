@@ -1,3 +1,4 @@
+import type { ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import { describe, expect, it } from "vitest";
 
 import { npmPackDryRun, npmPackDryRunCommand } from "./packed-files-gate.mjs";
@@ -28,7 +29,7 @@ describe("packed-files npm command", () => {
   });
 
   it("uses the direct Windows command without a shell", () => {
-    const calls: Array<{ executable: string; args: string[]; options: Record<string, unknown> }> = [];
+    const calls: Array<{ executable: string; args: string[]; options: ExecFileSyncOptionsWithStringEncoding }> = [];
 
     expect(npmPackDryRun("C:\\workspace\\package", {
       platform: "win32",

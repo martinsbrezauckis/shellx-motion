@@ -17,9 +17,14 @@ export default defineConfig({
     include: [
       "packages/actions/src/permission-refusal.test.ts",
       "packages/core/src/job-governor.test.ts",
+      "packages/core/src/job-governor-process-evidence.test.ts",
+      "packages/core/src/job-governor-queue.test.ts",
+      "packages/core/src/frame-sampling.test.ts",
       "packages/core/src/package-create.test.ts",
       "packages/core/src/job-lease.test.ts",
+      "packages/core/src/job-lease-claim.test.ts",
       "packages/core/src/job-lease-cross-process-admission.test.ts",
+      "packages/core/src/job-lease-windows-sharing.test.ts",
       "packages/core/src/network-policy.test.ts",
       "packages/core/src/output-dir-guard.test.ts",
       "packages/core/src/package-archive.test.ts",
@@ -49,7 +54,6 @@ export default defineConfig({
     // The suites create real temporary files, leases, and local HTTP servers. Serial file execution
     // keeps the gate deterministic and avoids competing with Motion's heavier browser workloads.
     fileParallelism: false,
-    minWorkers: 1,
     maxWorkers: 1,
     testTimeout: 45_000,
     hookTimeout: 45_000,
@@ -59,6 +63,10 @@ export default defineConfig({
       include: [
         "packages/actions/src/permission-refusal.ts",
         "packages/core/src/job-governor.ts",
+        "packages/core/src/job-governor-lease-wait.ts",
+        "packages/core/src/job-governor-evidence.ts",
+        "packages/core/src/job-governor-resource-limits.ts",
+        "packages/core/src/frame-sampling.ts",
         "packages/core/src/job-lease.ts",
         "packages/core/src/job-lease-admission.ts",
         "packages/core/src/network-policy.ts",
@@ -99,7 +107,7 @@ export default defineConfig({
         // These long-lived authorities already have their own broad deterministic suites. Their
         // host-only and recovery seams make the standard strict floor unrealistic, so preserve
         // meaningful source-specific ratchets instead of weakening every named boundary.
-        "packages/core/src/job-governor.ts": {
+        "packages/core/src/{job-governor,job-governor-lease-wait,job-governor-evidence,job-governor-resource-limits,frame-sampling}.ts": {
           statements: 80,
           branches: 75,
           functions: 80,

@@ -3,6 +3,7 @@ import { readFile, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../packages/cli/src/main";
+import { readField, readStreamedBrowserFrames } from "./render-rich-smoke-evidence";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const packageRoot = join(repoRoot, "fixtures", "packages", "rich-depth-promo");
@@ -25,7 +26,8 @@ assert(render.ok, `Rich depth promo render failed: ${JSON.stringify(render, null
 assert.equal(readField(render, "lane"), "ffmpeg");
 assert.equal(readField(render, "frameLane"), "browser");
 assert.equal(readField(render, "preset"), "mp4-h264");
-assert.equal(readField(readField(render, "frames"), "count"), 39);
+const receipt = readField(render, "receipt");
+const frames = readStreamedBrowserFrames(receipt, 39);
 const warnings = readField(render, "warnings");
 assert(Array.isArray(warnings));
 assert(!warnings.some((warning) => String(warning).includes("product review clips")));
@@ -59,10 +61,7 @@ const quality = await runCli([
 ], { scratchRoot: join(outRoot, "quality") });
 
 assert(quality.ok, `Rich depth promo quality gate failed: ${JSON.stringify(quality, null, 2)}`);
-const receipt = readField(render, "receipt");
-const frameReceipt = readField(render, "frameReceipt");
-const frameOutput = readField(frameReceipt, "output");
-const temporalSampling = readField(frameOutput, "temporalSampling");
+const temporalSampling = readField(frames.output, "temporalSampling");
 assert.equal(readField(temporalSampling, "totalSamples"), 6);
 
 console.log(JSON.stringify({
@@ -71,7 +70,8 @@ console.log(JSON.stringify({
   packageRoot,
   outputPath,
   bytes: bytes.byteLength,
-  frames: readField(readField(render, "frames"), "count"),
+  frames: frames.count,
+  receiptPath: readField(render, "receiptPath"),
   receiptId: readField(receipt, "id"),
   temporalSamples: readField(temporalSampling, "totalSamples"),
   quality: {
@@ -79,8 +79,3 @@ console.log(JSON.stringify({
     visualDiff: readField(quality, "visualDiff")
   }
 }, null, 2));
-
-function readField(value: unknown, key: string): unknown {
-  assert(typeof value === "object" && value !== null && !Array.isArray(value), `Expected object while reading ${key}.`);
-  return Reflect.get(value, key);
-}

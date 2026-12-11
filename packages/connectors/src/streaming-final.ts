@@ -19,7 +19,7 @@ import {
   discardConnectorArtifactStaging,
   publishConnectorArtifact
 } from "./artifact-handle";
-import { readBoundedDataRecord } from "./bounded-data-snapshot";
+import { readBoundedDataRecord } from "@shellx-motion/core/internal/bounded-data-snapshot";
 import { throwIfConnectorAborted } from "./connector-cancellation";
 import { packageAudioEncodeInput } from "./package-audio";
 

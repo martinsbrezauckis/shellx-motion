@@ -94,7 +94,7 @@ export async function submitCoordinatedRender(args: unknown, services: Coordinat
   const request = prepared;
   const preset = request.preset;
   if (!readFfmpegExportPreset(preset)) {
-    return invalidArgs("motion.job.submit admits only final-video FFmpeg presets because only the streamed final route is coordinator-cancellable. Use motion.render.final for stills, image sequences, or other materialized compatibility paths.");
+    return invalidArgs("motion.job.submit admits streamed and segmented final-video FFmpeg delivery. Use motion.render.final for stills, image sequences, or other materialized compatibility paths.");
   }
   const segmented = request.segmented !== undefined;
   if (!segmented && request.frameLane === "browser" && services.injectedBrowserRenderer) {

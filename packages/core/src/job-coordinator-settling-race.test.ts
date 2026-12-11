@@ -7,10 +7,10 @@ import { MotionJobEventStore } from "./job-event-store";
 import { MotionJobIdentityClaimHandle, MotionJobIdentityClaimStore } from "./job-identity-claim-store";
 import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry } from "./job-registry";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
 import { createMotionRenderPlan, type MotionRenderPlan } from "./render-plan";
 import { MotionRenderAdmissionStore } from "./render-admission-store";
 import { MotionRenderPlanStore } from "./render-plan-store";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const roots: string[] = [];
 const CALLER_ID = "cut:settling-race";
@@ -52,7 +52,7 @@ describe("MotionJobCoordinator settling claim", () => {
       jobId, callerId: CALLER_ID, lane: "ffmpeg", frameLane: "gpu" as const, operation: "render.final", renderPlan: plan
     };
     try {
-      await expect(inWorkspace(root, async () => await first.submit({
+      await expect(withTestWorkspace(root, async () => await first.submit({
         ...input,
         execute: async () => {
           firstExecutions += 1;
@@ -60,13 +60,13 @@ describe("MotionJobCoordinator settling claim", () => {
         }
       }))).resolves.toMatchObject({ ok: true, value: { jobId } });
       await releasePaused;
-      await expect(inWorkspace(root, async () => await claimsB.acquire({
+      await expect(withTestWorkspace(root, async () => await claimsB.acquire({
         callerId: CALLER_ID, jobId, admission: { mode: "planned", planFingerprint: plan.fingerprint }
       }))).resolves.toMatchObject({ ok: false, code: "claim_held", claim: { phase: "executing" } });
-      await expect(inWorkspace(root, async () => await second.jobView().get({ jobId, callerId: CALLER_ID })))
+      await expect(withTestWorkspace(root, async () => await second.jobView().get({ jobId, callerId: CALLER_ID })))
         .resolves.toMatchObject({ ok: true, job: { state: "pending", planFingerprint: plan.fingerprint } });
 
-      await expect(inWorkspace(root, async () => await second.submit({
+      await expect(withTestWorkspace(root, async () => await second.submit({
         ...input,
         execute: async () => { peerExecutions += 1; return { ok: true }; }
       }))).resolves.toMatchObject({ ok: false, code: "job_plan_unresolved" });
@@ -74,10 +74,10 @@ describe("MotionJobCoordinator settling claim", () => {
       expect(peerExecutions).toBe(0);
 
       allowRelease();
-      await eventually(async () => await inWorkspace(root, async () => await leasesA.readLiveLeases()), (leases) => leases.length === 0);
-      await expect(inWorkspace(root, async () => await first.jobView().get({ jobId, callerId: CALLER_ID })))
+      await eventually(async () => await withTestWorkspace(root, async () => await leasesA.readLiveLeases()), (leases) => leases.length === 0);
+      await expect(withTestWorkspace(root, async () => await first.jobView().get({ jobId, callerId: CALLER_ID })))
         .resolves.toEqual({ ok: false, code: "job_unknown" });
-      await expect(inWorkspace(root, async () => await claimsB.acquire({
+      await expect(withTestWorkspace(root, async () => await claimsB.acquire({
         callerId: CALLER_ID, jobId, admission: { mode: "planned", planFingerprint: plan.fingerprint }
       }))).resolves.toMatchObject({ ok: false, code: "claim_held", claim: { phase: "executing" } });
     } finally {
@@ -122,7 +122,7 @@ describe("MotionJobCoordinator settling claim", () => {
       jobId, callerId: CALLER_ID, lane: "ffmpeg", frameLane: "gpu" as const, operation: "render.final", renderPlan: plan
     };
     try {
-      await expect(inWorkspace(root, async () => await first.submit({
+      await expect(withTestWorkspace(root, async () => await first.submit({
         ...input,
         execute: async () => {
           firstExecutions += 1;
@@ -130,13 +130,13 @@ describe("MotionJobCoordinator settling claim", () => {
         }
       }))).resolves.toMatchObject({ ok: true, value: { jobId } });
       await releasePaused;
-      await expect(inWorkspace(root, async () => await second.jobView().get({ jobId, callerId: CALLER_ID })))
+      await expect(withTestWorkspace(root, async () => await second.jobView().get({ jobId, callerId: CALLER_ID })))
         .resolves.toMatchObject({ ok: true, job: { state: "pending", planFingerprint: plan.fingerprint } });
-      await expect(inWorkspace(root, async () => await claimsB.acquire({
+      await expect(withTestWorkspace(root, async () => await claimsB.acquire({
         callerId: CALLER_ID, jobId, admission: { mode: "planned", planFingerprint: plan.fingerprint }
       }))).resolves.toMatchObject({ ok: false, code: "claim_held", claim: { phase: "settling" } });
 
-      await expect(inWorkspace(root, async () => await second.submit({
+      await expect(withTestWorkspace(root, async () => await second.submit({
         ...input,
         execute: async () => { peerExecutions += 1; return { ok: true }; }
       }))).resolves.toMatchObject({ ok: false, code: "job_plan_unresolved" });
@@ -144,10 +144,10 @@ describe("MotionJobCoordinator settling claim", () => {
       expect(peerExecutions).toBe(0);
 
       allowRelease();
-      await eventually(async () => await inWorkspace(root, async () => await leasesA.readLiveLeases()), (leases) => leases.length === 0);
-      await expect(inWorkspace(root, async () => await first.jobView().get({ jobId, callerId: CALLER_ID })))
+      await eventually(async () => await withTestWorkspace(root, async () => await leasesA.readLiveLeases()), (leases) => leases.length === 0);
+      await expect(withTestWorkspace(root, async () => await first.jobView().get({ jobId, callerId: CALLER_ID })))
         .resolves.toEqual({ ok: false, code: "job_unknown" });
-      await expect(inWorkspace(root, async () => await claimsB.acquire({
+      await expect(withTestWorkspace(root, async () => await claimsB.acquire({
         callerId: CALLER_ID, jobId, admission: { mode: "planned", planFingerprint: plan.fingerprint }
       }))).resolves.toMatchObject({ ok: false, code: "claim_held", claim: { phase: "settling" } });
     } finally {
@@ -176,10 +176,6 @@ function renderPlan(): MotionRenderPlan {
     runtime: { engine: "ffmpeg@7.1", routeFingerprint: "d".repeat(64), presetFingerprint: "e".repeat(64), capabilityFingerprint: "f".repeat(64) },
     compatibility: { version: 1, state: "current" }
   });
-}
-
-async function inWorkspace<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
 }
 
 /**

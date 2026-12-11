@@ -14,7 +14,7 @@ import {
   reopenGltfObjectScenePackagePreviewInput,
   type GltfObjectScenePackageInstalledOutput,
   type GltfObjectScenePackageOutputHost,
-} from "../domains/gltf-object-scene-package-materialize-private/gltf-object-scene-package-output-private.js";
+} from "./gltf-object-scene-package-output-private.js";
 
 export interface GltfObjectScenePackagePreviewOptions { readonly timeoutMs?: number }
 type SuccessfulRender = Extract<GpuGltfObjectRetainedRenderResult, { readonly ok: true }>;

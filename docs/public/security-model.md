@@ -361,8 +361,9 @@ would push remote is refused by design — Motion keeps all execution local.
 
 ## The automatic, quiet update channel
 
-The standalone CLI checks the configured GitHub release channel at startup and every 30 minutes.
-The About page reads that cached result, **Check now** refreshes it, and MCP/JSON-RPC discovery
+The running Debug Server behind Workbench checks the configured GitHub release channel at startup
+and every 30 minutes when automatic checking is enabled. The ordinary Workbench launcher enables
+it. The About page reads that cached result, **Check now** refreshes it, and MCP/JSON-RPC discovery
 reports the same `checkedAt`, `latestVersion`, and `updateAvailable` fields to agents. The check sends
 only the release-feed request: no project content, prompts, receipts, usage data, or telemetry.
 Release builds default to the official ShellX Motion repository. A host can explicitly disable or

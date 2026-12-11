@@ -1,13 +1,6 @@
 /**
- * Host gate for the render job lifecycle: cancel, retry, and the words the queue reports.
- *
- * The vocabulary this asserts is not invented here. `state` is the contract's derived projection
- * (`schemas/job-status.json`), so a retried render that has been minted but not yet started is
- * `pending` — "Motion has accepted the request … and is waiting for a concurrency slot. No process
- * has been spawned and no bytes have been written." This smoke previously demanded `"queued"`, a
- * word the contract has never defined, and so failed against correct engine behaviour
- * Every state read here is checked for contract membership as well as
- * for the exact expected value, so the next word that does not exist fails as a vocabulary error.
+ * Host gate for historical render receipts and their cancel and retry annotations.
+ * The queue preserves annotation states and lineage. Live job controls belong to the coordinator.
  */
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -87,11 +80,12 @@ const retryState = readJobState(retryJob, "retryJob.state");
 
 assert(cancelledState === "cancelled", `the cancelled job reports ${JSON.stringify(cancelledState)}, not "cancelled"`);
 assert(failedState === "failed", `the failed job reports ${JSON.stringify(failedState)}, not "failed"`);
-// A retry mints a fresh job that has not been admitted to a slot yet, which the contract calls
-// `pending`. Nothing has been spawned and no bytes have been written, so any word implying work is
-// under way would be a lie to whatever renders the host's progress display.
+// The retry receipt keeps its historical pending state and source lineage.
 assert(retryState === "pending", `the retried job reports ${JSON.stringify(retryState)}, not "pending"`);
-assert(readArray(readObjectField(retryJob, "availableActions", "retryJob.availableActions")).some((action) => readObjectField(action, "id", "retryJob.action.id") === "cancel"), "pending retry job lacks cancel action");
+assert.equal(readObjectField(queueResult, "actionableCount", "queue.result.actionableCount"), 0);
+for (const job of jobs) {
+  assert.deepEqual(readObjectField(job, "availableActions", "job.availableActions"), []);
+}
 
 const handoff = readObject(readObjectField(retryJob, "handoff", "retryJob.handoff"), "retryJob.handoff");
 assert(readObjectField(handoff, "schema", "retryJob.handoff.schema") === "shellx-motion/render-job-handoff@1", "retry handoff schema mismatch");

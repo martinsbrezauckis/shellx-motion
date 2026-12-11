@@ -103,7 +103,13 @@ export * from "./receipts";
 export * from "./strict-linear-srgb-sdr-receipt";
 export type { RenderEncoderProbeEvidence, RenderEncoderReason } from "./render-encoder-probe";
 export * from "./asset-provenance";
-export * from "./audio-quality";
+export {
+  audioQualityMeasurementRequired,
+  evaluateAudioQuality,
+  type AudioQualityEvaluation,
+  type AudioQualityMeasurements,
+  type AudioQualityThresholds
+} from "./audio-quality";
 export * from "./audio-types";
 export * from "./audio-master";
 export * from "./data";

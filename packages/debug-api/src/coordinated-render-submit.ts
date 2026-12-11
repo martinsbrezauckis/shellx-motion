@@ -29,7 +29,7 @@ export function parseCoordinatedRenderSubmit(args: unknown): CoordinatedRenderSu
   if (unsupported) {
     return {
       ok: false,
-      message: `motion.job.submit does not admit ${unsupported}; coordinator jobs support only the streamed final-video route. Use the blocking motion.render.final compatibility command for materialized rendering.`
+      message: `motion.job.submit does not admit ${unsupported}; coordinator jobs support streamed or segmented final-video delivery. Use the blocking motion.render.final compatibility command for materialized rendering.`
     };
   }
   if (typeof requested.packageRoot !== "string" || !requested.packageRoot) {

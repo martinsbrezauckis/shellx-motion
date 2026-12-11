@@ -1,5 +1,5 @@
-import { compareCodeUnits } from "../../canonical-json";
-import { exactArray, exactRecord, freeze, safeId, safeUs, sha256, snapshotCheckpointStoryboardData, strictIds } from "./checkpoint-storyboard-data";
+import { compareCodeUnits } from "../../../canonical-json";
+import { exactArray, exactRecord, freeze, safeId, safeUs, sha256, snapshotCheckpointStoryboardData, strictIds } from "../checkpoint-storyboard-data";
 import {
   FRAME_CHECKPOINT_EVALUATOR_VERSION,
   FRAME_CHECKPOINT_MANIFEST_LIMITS,

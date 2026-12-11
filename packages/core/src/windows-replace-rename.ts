@@ -34,7 +34,7 @@ export async function renameWithWindowsReplaceRetry(
         await rename(source, target);
         return;
       } catch (error) {
-        if (!isRetryableWindowsSharingError(error, platform)) throw originalError;
+        if (!isRetryableWindowsSharingError(error, platform)) throw error;
       }
     }
     throw originalError;

@@ -143,9 +143,9 @@ Two rules worth putting in your code review checklist:
 
 - **Switch on `outcome`, never on whether an artifact path is present.** A failed encode can leave
   a truncated file behind.
-- **`cancelled` never carries `error`; `failed` always does.** That is deliberate, so a retry
-  policy shaped like `if (job.error?.retryable) retry()` is *structurally incapable* of restarting
-  something a human stopped.
+- A `failed` record carries `error` when detail is available. Reconcile a failure marked
+  `committed: true` before any retry. Stop on `cancelled`, which carries no `error`.
+  [Job status](JOB_STATUS.md) defines the terminal field guarantees.
 
 > **Available: `motion.job.submit`, `motion.job.get`, `motion.job.list`, `motion.job.events`,
 > `motion.job.cancel`, and `motion.job.retry`.** An earlier version of this
@@ -166,8 +166,9 @@ access; hosts on those platforms should use the portable `motion.job.*` lifecycl
 ## 1a. Asking what a job is doing, right now
 
 This is the section to read if you are building a progress display. A persistent local host submits
-an ordinary streamed final-video render through `motion.job.submit`, receives a durable id before
-rendering starts, and may call `motion.job.cancel` from another authenticated request. Cancellation
+a final-video FFmpeg render through `motion.job.submit`, receives a durable id before rendering
+starts, and may call `motion.job.cancel` as the same owner. Submit an ordinary streamed render,
+or include `segmented: { segmentFrames, resume? }` for durable segmented delivery. Cancellation
 is an accepted request, not a premature terminal claim: live status carries `cancelRequested` until
 the worker and its process tree have stopped, then reports `cancelled` with no error. Workflow,
 quality-manifest, retained-frame, dry-run, still, and image-sequence compatibility renders are
@@ -208,8 +209,8 @@ processes may ask about it.
 
 If you omit `jobId`, coordinator submit returns Motion's minted id before work begins. A blocking
 compatibility render only exposes its minted id in the final envelope, so **for a blocking progress
-UI, always supply your own.** The local SDK's streamed-only `submitRender()` accepts the same
-optional `jobId`; supply it for reconnecting progress clients.
+UI, always supply your own.** The local SDK's `submitRender()` accepts both delivery forms and
+the same optional `jobId`. Supply it for reconnecting progress clients.
 
 The host may set `MotionDebugContext.jobView` to `null` to disable the entire coordinator surface.
 In that mode submit, query, events, cancellation, and retry return `capability_unavailable`; Motion
@@ -579,9 +580,10 @@ In both modes, `tools/list` returns every registered command as
 `motion_<command_with_dots_as_underscores>`, with contract-derived tool annotations, and
 `tools/call` returns both `content` and `structuredContent`.
 
-For normal local use, run `pnpm start` and configure the client from Workbench **Connections**. The
-bundled stdio bridge reads the live port and private key outside project configuration. A custom
-host may instead start the advanced server directly:
+Bare `pnpm start` opens an authenticated Workbench with the default `write_local` ceiling. For an
+agent that creates, edits, or renders packages, use the rooted launch in [Connect an agent](connections.md)
+and configure the client from Workbench **Connections**. The bundled stdio bridge reads the live
+port and private key outside project configuration. A custom host can start the server directly:
 
 ```bash
 pnpm --filter @shellx-motion/debug-server run serve -- --port 9977 --tier read_motion
@@ -611,7 +613,7 @@ the narrow roots for its current local operation.
   a custom host does not inject one; this is safe but entries will not survive a host restart as
   authenticated hits. Long-lived in-process SDK hosts may retain and reuse the opaque authority
   from `LocalMotionSdkOptions.attestedRenderReuseProducerAuthority`; key bytes are never request data.
-- `serverInfo.version` reports `0.2.69` — the same string as the CLI banner (`shellx-motion
+- `serverInfo.version` reports `0.2.70` — the same string as the CLI banner (`shellx-motion
   --version`), `GET /health` (`engineVersion`), `GET /debug/contracts`, and the local SDK
   capability contract (`sdkVersion`). One engine build reports one version on every surface; that
   is what the Engine Room update check compares against the GitHub release feed.

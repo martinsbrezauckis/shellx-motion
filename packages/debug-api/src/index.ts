@@ -7,6 +7,9 @@ import { convertScriptedFramesToMotionPackage, writeScriptedMotionPackage } from
 import { packageAudioEncodeInput, resolvePackageAudioInputs, type MotionConnectorReferenceAuthority } from "@shellx-motion/connectors";
 import type { AgentRuntime } from "@shellx-motion/agent-runtime";
 import {
+  frameQualityFailure, inspectQualitySample, readQualityManifestRegions, type QualityManifestRegion, type QualityRegionResult
+} from "@shellx-motion/core/internal/quality-sample";
+import {
   comparePngFiles,
   acquireDerivedOutputPublication,
   audioQualityMeasurementRequired,
@@ -23,7 +26,6 @@ import {
 	  hashFramePaths,
   hashPackageFile,
 		  inspectPngFile,
-	  inspectPngFileRegion,
   inspectFrameSequence,
   inspectMotionTimeline,
   isSupportedEasing,
@@ -55,6 +57,7 @@ import {
   resolveEasing,
   resolvePackageAsset,
   summarizeFrameQuality,
+  motionDocumentFrameCount,
   type NetworkAddressResolver,
   type SourceImportFetcher,
   listMotionAnimationPresets,
@@ -143,7 +146,9 @@ import {
   renderFinalDeliveryFrames,
   renderFinalStillFrame
 } from "./render-final-frame-lane.js";
-import { frameCountFor, frameFileName, sequenceFrameIndexForAtMs } from "./render-frame-sequence.js";
+import { sequenceFrameIndexForAtMs } from "@shellx-motion/core/internal/frame-sampling";
+import { pickAudioQualityThresholds } from "@shellx-motion/core/internal/audio-quality";
+import { frameFileName, pngQualityMedia } from "@shellx-motion/renderer-ffmpeg/internal/png-quality-input";
 import { remapPublicationPaths } from "./publication-path-remap.js";
 import {
   attachDebugQualityInputs,
@@ -774,7 +779,6 @@ async function dispatchDebugCommandUnsafe(command: MotionDebugCommand, args: unk
         .map((entry) => renderStatusJob(entry, controls));
       return {
         statusJobs,
-        queueJobs: statusJobs.map((job) => renderQueueJob(job)),
         stateCounts: renderStateCounts(statusJobs)
       };
     },
@@ -1085,7 +1089,7 @@ async function dispatchDebugCommandUnsafe(command: MotionDebugCommand, args: unk
       const browserTypographyRefusal = frameLane === "browser" ? browserTypographyAttestationRefusal(pkg) : null;
       if (browserTypographyRefusal) return { ok: false, error: browserTypographyRefusal, warnings: [] };
       const audioTracks = resolvePackageAudioInputs(pkg);
-      const frameCount = frameCountFor(pkg.motion.durationMs, pkg.motion.fps);
+      const frameCount = motionDocumentFrameCount(pkg.motion.durationMs, pkg.motion.fps);
       const resourcePreflight = preflightMaterializedFrameSequence({
         frameCount, width: pkg.motion.width, height: pkg.motion.height, frameLane, motion: pkg.motion
       }, context.materializedFrameSequencePreflight);
@@ -1221,7 +1225,7 @@ async function dispatchDebugCommandUnsafe(command: MotionDebugCommand, args: unk
       const quality = minUniqueFrameHashes ? { minUniqueFrameHashes } : undefined;
       const audioTracks = resolvePackageAudioInputs(pkg);
       const audioMaster = packageAudioEncodeInput(pkg).audioMaster;
-      const frameCount = frameCountFor(pkg.motion.durationMs, pkg.motion.fps);
+      const frameCount = motionDocumentFrameCount(pkg.motion.durationMs, pkg.motion.fps);
       const ffmpegPreset = readFfmpegExportPreset(preset);
       if (!ffmpegPreset) return invalidArgs(`Unsupported export preset: ${preset}.`);
       const outputPathError = ffmpegPresetOutputPathError(ffmpegPreset, outputPath);
@@ -2184,7 +2188,7 @@ interface DebugQualityManifestSample {
   minChangedPixelsFromPrevious: number;
   minMeanDiffFromPrevious: number;
   compareAlpha: boolean;
-  regions: DebugQualityManifestRegion[];
+  regions: QualityManifestRegion[];
 }
 
 interface DebugQualityManifest {
@@ -2194,19 +2198,6 @@ interface DebugQualityManifest {
 
 interface DebugQualityAudioPolicy extends AudioQualityThresholds {
   expectAudio: boolean;
-}
-
-interface DebugQualityManifestRegion {
-  id: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  minDarkPixels: number;
-  minBrightPixels: number;
-  minEdgePixels: number;
-  minTransparentPixels: number;
-  minNonTransparentPixels: number;
 }
 
 interface DebugQualityPanelSuggestedAction {
@@ -2224,7 +2215,7 @@ interface DebugQualityPanelSample {
   thresholded: boolean;
   thresholds: Record<string, number>;
   regionCount: number;
-  regions: DebugQualityManifestRegion[];
+  regions: QualityManifestRegion[];
 }
 
 interface DebugQualityPanelResult {
@@ -2257,7 +2248,7 @@ interface DebugQualitySampleResult {
   baselinePath?: string;
   compareAlpha?: boolean;
   quality?: ReturnType<typeof summarizeFrameQuality>;
-  regions?: DebugQualityRegionResult[];
+  regions?: QualityRegionResult[];
   visualDiff?: Awaited<ReturnType<typeof comparePngFiles>>;
   previousSampleId?: string;
   motionDiff?: Awaited<ReturnType<typeof comparePngFiles>>;
@@ -2265,13 +2256,6 @@ interface DebugQualitySampleResult {
   error?: { code: string; message: string };
 }
 
-interface DebugQualityRegionResult {
-  ok: boolean;
-  id: string;
-  region: { x: number; y: number; width: number; height: number };
-  quality?: ReturnType<typeof summarizeFrameQuality>;
-  error?: { code: string; message: string };
-}
 async function runDebugQualityManifest(input: {
   inputPath: string;
   /** Public source name only; FFmpeg still receives `inputPath`, which may be private. */
@@ -2507,7 +2491,7 @@ async function runDebugPngStillFrameQualityManifest(input: {
   return runDebugQualityManifest({
     inputPath: input.inputPath, displayInputPath: publicInputPath,
     manifestPath: input.manifestPath, displayManifestPath: input.displayManifestPath, displayBaselinePath: input.displayBaselinePath,
-    media: debugPngStillFrameMedia(input.inputPath, inspected),
+    media: pngQualityMedia(input.inputPath, inspected),
     outDir: input.outDir,
     inputRoots: [...input.qualityInputRoots, dirname(input.inputPath)],
     receiptsRoot: input.receiptsRoot,
@@ -2524,22 +2508,6 @@ async function runDebugPngStillFrameQualityManifest(input: {
       maxMeanDiff: 0
     }
   });
-}
-
-function debugPngStillFrameMedia(path: string, png: { width: number; height: number }): Awaited<ReturnType<typeof probeMedia>> {
-  return {
-    ok: true,
-    path,
-    codec: "png",
-    width: png.width,
-    height: png.height,
-    durationMs: 0,
-    fps: 0,
-    container: "image",
-    color: { pixelFormat: null, space: null, transfer: null, primaries: null, range: null },
-    alpha: { present: false, mode: null, pixelFormat: null, decoder: null },
-    audio: { present: false, streamCount: 0, streams: [] }
-  };
 }
 
 async function runDebugPngSequenceQualityManifest(input: {
@@ -2572,10 +2540,9 @@ async function runDebugPngSequenceQualityManifest(input: {
       }
     });
   }
-  const frameCount = frameCountFor(input.durationMs, input.fps);
+  const frameCount = motionDocumentFrameCount(input.durationMs, input.fps);
   const sequenceHash = await hashDebugPngSequence({
     framesDir: input.inputPath,
-    framePattern: "%06d.png",
     frameCount,
     width: inspected.width,
     height: inspected.height,
@@ -2585,7 +2552,7 @@ async function runDebugPngSequenceQualityManifest(input: {
   return runDebugQualityManifest({
     inputPath: input.inputPath, displayInputPath: publicInputPath,
     manifestPath: input.manifestPath, displayManifestPath: input.displayManifestPath, displayBaselinePath: input.displayBaselinePath,
-    media: debugPngSequenceMedia(input.inputPath, inspected, { durationMs: input.durationMs, fps: input.fps }),
+    media: pngQualityMedia(input.inputPath, inspected, { durationMs: input.durationMs, fps: input.fps }),
     outDir: input.outDir,
     inputRoots: [...input.qualityInputRoots, input.inputPath],
     receiptsRoot: input.receiptsRoot,
@@ -2604,25 +2571,8 @@ async function runDebugPngSequenceQualityManifest(input: {
   });
 }
 
-function debugPngSequenceMedia(path: string, png: { width: number; height: number }, input: { durationMs: number; fps: number }): Awaited<ReturnType<typeof probeMedia>> {
-  return {
-    ok: true,
-    path,
-    codec: "png",
-    width: png.width,
-    height: png.height,
-    durationMs: input.durationMs,
-    fps: input.fps,
-    container: "image-sequence",
-    color: { pixelFormat: null, space: null, transfer: null, primaries: null, range: null },
-    alpha: { present: false, mode: null, pixelFormat: null, decoder: null },
-    audio: { present: false, streamCount: 0, streams: [] }
-  };
-}
-
 async function hashDebugPngSequence(input: {
   framesDir: string;
-  framePattern: string;
   frameCount: number;
   width: number;
   height: number;
@@ -2630,7 +2580,7 @@ async function hashDebugPngSequence(input: {
   fps: number;
 }): Promise<string> {
   const framePaths = Array.from({ length: input.frameCount }, (_, index) =>
-    join(input.framesDir, input.framePattern.replace("%06d", String(index + 1).padStart(6, "0")))
+    join(input.framesDir, frameFileName(index))
   );
   // Bounded rather than `Promise.all(framePaths.map(hashFile))`: the fan-out scales with the LENGTH
   // OF THE RENDER (the local render guard admits up to 36,000 frames), so the naive form holds one
@@ -2640,7 +2590,7 @@ async function hashDebugPngSequence(input: {
   const frameHashes = await hashFramePaths(framePaths);
   return hashBuffer(Buffer.from(JSON.stringify({
     framesDir: input.framesDir,
-    framePattern: input.framePattern,
+    framePattern: "%06d.png",
     frameCount: input.frameCount,
     frameHashes,
     fps: input.fps,
@@ -2729,7 +2679,7 @@ async function debugQualityCheckAudioPolicy(input: {
     return debugAudioPolicyFailure(input, "audio_quality_failed", "Expected at least one audio stream, but media has none.");
   }
 
-  const policy = pickDebugAudioQualityThresholds(input);
+  const policy = pickAudioQualityThresholds(input);
   if (!audioQualityMeasurementRequired(policy)) return { ok: true };
 
   if (!input.media.audio.present) {
@@ -2747,18 +2697,6 @@ async function debugQualityCheckAudioPolicy(input: {
   if (!evaluation.ok) return debugAudioPolicyFailure(input, "audio_quality_failed", evaluation.message, audioLevels);
 
   return { ok: true, audioLevels };
-}
-
-function pickDebugAudioQualityThresholds(input: AudioQualityThresholds): AudioQualityThresholds {
-  return {
-    maxPeakDb: input.maxPeakDb,
-    minPeakDb: input.minPeakDb,
-    minMeanDb: input.minMeanDb,
-    minIntegratedLoudnessLufs: input.minIntegratedLoudnessLufs,
-    maxIntegratedLoudnessLufs: input.maxIntegratedLoudnessLufs,
-    maxTruePeakDbtp: input.maxTruePeakDbtp,
-    maxLoudnessRangeLu: input.maxLoudnessRangeLu
-  };
 }
 
 function debugAudioPolicyFailure(
@@ -2833,7 +2771,7 @@ function debugAudioPolicyFailure(
     }
   }
 
-  const inspected = await inspectPngFile(framePath);
+  const inspected = await inspectQualitySample(framePath);
   if (!inspected.ok) {
     return {
       ok: false,
@@ -2844,99 +2782,39 @@ function debugAudioPolicyFailure(
     };
   }
 
-  const quality = summarizeFrameQuality([inspected]);
-	  const base = {
-	    id: input.sample.id,
-	    atMs: input.sample.atMs,
-	    framePath,
-	    quality,
-	    ...(input.sample.baselinePath ? { baselinePath: input.displayBaselinePath ?? input.sample.baselinePath } : {}),
-	    ...(input.sample.compareAlpha === false ? { compareAlpha: false } : {})
-	  };
-	  const regionResults = await inspectDebugQualityRegions(framePath, input.sample.regions);
-	  const failedRegion = regionResults.find((region) => !region.ok);
-	  if (failedRegion) {
-	    return {
-	      ok: false,
-	      ...base,
-	      ...(regionResults.length > 0 ? { regions: regionResults } : {}),
-	      error: {
-	        code: failedRegion.error?.code ?? "visual_quality_failed",
-	        message: failedRegion.error?.message ?? `Region ${failedRegion.id} failed visual quality checks.`
-	      }
-	    };
-	  }
-	  if (!input.sample.baselinePath && (input.sample.minPsnrDb !== undefined || input.sample.minSsim !== undefined)) {
-	    return {
-	      ok: false,
-	      ...base,
-	      ...(regionResults.length > 0 ? { regions: regionResults } : {}),
-	      error: {
-	        code: "invalid_args",
-	        message: "minPsnrDb and minSsim require a baseline."
-	      }
-	    };
-	  }
-	  if (quality.minBrightPixels < input.sample.minBrightPixels) {
-	    return {
-	      ok: false,
-      ...base,
-      error: {
-        code: "visual_quality_failed",
-        message: `Extracted frame has ${quality.minBrightPixels} bright pixels; expected at least ${input.sample.minBrightPixels}.`
-      }
-    };
-  }
-	  if (quality.minEdgePixels < input.sample.minEdgePixels) {
+  const { quality } = inspected;
+  const base = {
+    id: input.sample.id,
+    atMs: input.sample.atMs,
+    framePath,
+    quality,
+    ...(input.sample.baselinePath ? { baselinePath: input.displayBaselinePath ?? input.sample.baselinePath } : {}),
+    ...(input.sample.compareAlpha === false ? { compareAlpha: false } : {})
+  };
+  // Debug reports region and missing-baseline errors before a whole-frame threshold failure.
+  const regionResults = inspected.inspectRegions(input.sample.regions);
+  const failedRegion = regionResults.find((region) => !region.ok);
+  if (failedRegion) {
     return {
       ok: false,
       ...base,
-      error: {
-        code: "visual_quality_failed",
-        message: `Extracted frame has ${quality.minEdgePixels} edge pixels; expected at least ${input.sample.minEdgePixels}.`
-      }
+      regions: regionResults,
+      error: failedRegion.error
     };
   }
-  if (quality.minLumaRange < input.sample.minLumaRange) {
+  if (!input.sample.baselinePath && (input.sample.minPsnrDb !== undefined || input.sample.minSsim !== undefined)) {
     return {
       ok: false,
       ...base,
+      ...(regionResults.length > 0 ? { regions: regionResults } : {}),
       error: {
-        code: "visual_quality_failed",
-        message: `Extracted frame has luma range ${quality.minLumaRange}; expected at least ${input.sample.minLumaRange}.`
+        code: "invalid_args",
+        message: "minPsnrDb and minSsim require a baseline."
       }
     };
   }
-  if (quality.minChromaPixels < input.sample.minChromaPixels) {
-    return {
-      ok: false,
-      ...base,
-      error: {
-        code: "visual_quality_failed",
-        message: `Extracted frame has ${quality.minChromaPixels} chroma-rich pixels; expected at least ${input.sample.minChromaPixels}.`
-      }
-    };
-  }
-  if (quality.minTransparentPixels < input.sample.minTransparentPixels) {
-    return {
-      ok: false,
-      ...base,
-      error: {
-        code: "visual_quality_failed",
-        message: `Extracted frame has ${quality.minTransparentPixels} transparent pixels; expected at least ${input.sample.minTransparentPixels}.`
-      }
-    };
-  }
-  if (quality.minNonTransparentPixels < input.sample.minNonTransparentPixels) {
-    return {
-      ok: false,
-      ...base,
-      error: {
-        code: "visual_quality_failed",
-        message: `Extracted frame has ${quality.minNonTransparentPixels} non-transparent pixels; expected at least ${input.sample.minNonTransparentPixels}.`
-      }
-    };
-  }
+  const frameError = frameQualityFailure(quality, input.sample);
+  if (frameError) return { ok: false, ...base, error: frameError };
 
   if (input.sample.baselinePath) {
     const visualDiff = await comparePngFiles(framePath, input.sample.baselinePath, { compareAlpha: input.sample.compareAlpha });
@@ -2998,88 +2876,6 @@ function debugAudioPolicyFailure(
 	  };
 	}
 
-async function inspectDebugQualityRegions(framePath: string, regions: DebugQualityManifestRegion[]): Promise<DebugQualityRegionResult[]> {
-  const results: DebugQualityRegionResult[] = [];
-  for (const region of regions) {
-    const inspected = await inspectPngFileRegion(framePath, region);
-    const base = {
-      id: region.id,
-      region: { x: region.x, y: region.y, width: region.width, height: region.height }
-    };
-    if (!inspected.ok) {
-      results.push({
-        ok: false,
-        ...base,
-        error: { code: inspected.code, message: inspected.message }
-      });
-      continue;
-    }
-    const quality = summarizeFrameQuality([inspected]);
-    if (quality.minDarkPixels < region.minDarkPixels) {
-      results.push({
-        ok: false,
-        ...base,
-        quality,
-        error: {
-          code: "visual_quality_failed",
-          message: `Region ${region.id} has ${quality.minDarkPixels} dark pixels; expected at least ${region.minDarkPixels}.`
-        }
-      });
-      continue;
-    }
-    if (quality.minBrightPixels < region.minBrightPixels) {
-      results.push({
-        ok: false,
-        ...base,
-        quality,
-        error: {
-          code: "visual_quality_failed",
-          message: `Region ${region.id} has ${quality.minBrightPixels} bright pixels; expected at least ${region.minBrightPixels}.`
-        }
-      });
-      continue;
-    }
-    if (quality.minEdgePixels < region.minEdgePixels) {
-      results.push({
-        ok: false,
-        ...base,
-        quality,
-        error: {
-          code: "visual_quality_failed",
-          message: `Region ${region.id} has ${quality.minEdgePixels} edge pixels; expected at least ${region.minEdgePixels}.`
-        }
-      });
-      continue;
-    }
-    if (quality.minTransparentPixels < region.minTransparentPixels) {
-      results.push({
-        ok: false,
-        ...base,
-        quality,
-        error: {
-          code: "visual_quality_failed",
-          message: `Region ${region.id} has ${quality.minTransparentPixels} transparent pixels; expected at least ${region.minTransparentPixels}.`
-        }
-      });
-      continue;
-    }
-    if (quality.minNonTransparentPixels < region.minNonTransparentPixels) {
-      results.push({
-        ok: false,
-        ...base,
-        quality,
-        error: {
-          code: "visual_quality_failed",
-          message: `Region ${region.id} has ${quality.minNonTransparentPixels} non-transparent pixels; expected at least ${region.minNonTransparentPixels}.`
-        }
-      });
-      continue;
-    }
-    results.push({ ok: true, ...base, quality });
-  }
-  return results;
-}
-
 function readDebugQualityManifest(
   value: unknown,
   manifestDir: string,
@@ -3138,7 +2934,7 @@ function readDebugQualityManifest(
 	        minMeanDiffFromPrevious,
 	        ...(minPsnrDb !== undefined ? { minPsnrDb } : {}),
 	        ...(minSsim !== undefined ? { minSsim } : {}),
-	        regions: readDebugQualityManifestRegions(sampleRecord.regions, index)
+	        regions: readQualityManifestRegions(sampleRecord.regions, index, "non-negative finite number")
 	      };
 	    })
 		  };
@@ -3295,30 +3091,6 @@ function readDebugQualityManifestAudio(value: unknown): DebugQualityAudioPolicy 
   };
 }
 
-function readDebugQualityManifestRegions(value: unknown, sampleIndex: number): DebugQualityManifestRegion[] {
-  if (value === undefined) return [];
-  if (!Array.isArray(value)) throw new Error(`samples/${sampleIndex}/regions must be an array.`);
-  return value.map((region, regionIndex) => {
-    const record = objectRecord(region);
-    if (!record) throw new Error(`samples/${sampleIndex}/regions/${regionIndex} must be an object.`);
-    const id = typeof record.id === "string" && record.id.trim()
-      ? record.id.trim()
-      : `region_${regionIndex + 1}`;
-    return {
-      id,
-      x: readManifestNonNegativeInteger(record.x, `samples/${sampleIndex}/regions/${regionIndex}/x`),
-      y: readManifestNonNegativeInteger(record.y, `samples/${sampleIndex}/regions/${regionIndex}/y`),
-      width: readManifestPositiveInteger(record.width, `samples/${sampleIndex}/regions/${regionIndex}/width`),
-      height: readManifestPositiveInteger(record.height, `samples/${sampleIndex}/regions/${regionIndex}/height`),
-      minDarkPixels: readManifestNonNegativeNumber(record.minDarkPixels, `samples/${sampleIndex}/regions/${regionIndex}/minDarkPixels`, 0),
-      minBrightPixels: readManifestNonNegativeNumber(record.minBrightPixels, `samples/${sampleIndex}/regions/${regionIndex}/minBrightPixels`, 0),
-      minEdgePixels: readManifestNonNegativeNumber(record.minEdgePixels, `samples/${sampleIndex}/regions/${regionIndex}/minEdgePixels`, 0),
-      minTransparentPixels: readManifestNonNegativeNumber(record.minTransparentPixels, `samples/${sampleIndex}/regions/${regionIndex}/minTransparentPixels`, 0),
-      minNonTransparentPixels: readManifestNonNegativeNumber(record.minNonTransparentPixels, `samples/${sampleIndex}/regions/${regionIndex}/minNonTransparentPixels`, 0)
-    };
-  });
-}
-
 function resolveManifestPath(manifestDir: string, path: string): string {
   return isAbsolute(path) ? path : resolve(manifestDir, path);
 }
@@ -3351,16 +3123,6 @@ function readManifestOptionalBoolean(value: unknown, path: string, fallback: boo
   if (value === undefined) return fallback;
   if (typeof value === "boolean") return value;
   throw new Error(`${path} must be a boolean.`);
-}
-
-function readManifestNonNegativeInteger(value: unknown, path: string): number {
-  if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
-  throw new Error(`${path} must be a non-negative integer.`);
-}
-
-function readManifestPositiveInteger(value: unknown, path: string): number {
-  if (typeof value === "number" && Number.isInteger(value) && value > 0) return value;
-  throw new Error(`${path} must be a positive integer.`);
 }
 
 async function qualityFailureWithReceipt(input: {
@@ -3579,16 +3341,6 @@ interface RenderStatusJob {
   qualityManifest?: RenderQualityManifestSummary;
   control?: RenderJobControl;
   warnings: string[];
-}
-
-interface RenderQueueJob extends RenderStatusJob {
-  availableActions: RenderQueueAction[];
-}
-
-interface RenderQueueAction {
-  id: "cancel" | "retry";
-  command: "motion.render.cancel" | "motion.render.retry";
-  receiptId: string;
 }
 
 interface RenderJobControl {
@@ -9608,17 +9360,6 @@ function renderStatusJob(entry: ReceiptEntry, controls: RenderControlIndex = ren
     ...(control ? { control } : {}),
     warnings: entry.receipt.warnings
   };
-}
-
-function renderQueueJob(job: RenderStatusJob): RenderQueueJob {
-  const availableActions: RenderQueueAction[] = [];
-  if (job.state === "pending" || job.state === "running") {
-    availableActions.push({ id: "cancel", command: "motion.render.cancel", receiptId: job.receiptId });
-  }
-  if (job.state === "failed" || job.state === "cancelled") {
-    availableActions.push({ id: "retry", command: "motion.render.retry", receiptId: job.receiptId });
-  }
-  return { ...job, availableActions };
 }
 
 function renderRetryJobControl(receipt: OperationReceipt): RenderJobControl | undefined {

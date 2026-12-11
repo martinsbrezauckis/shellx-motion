@@ -39,8 +39,9 @@ const ASSERTION_MATRIX = [
   },
   {
     path: "skill/shellx-motion/references/environments-depth-and-budget.md",
-    required: [RSS_CLI_ASSERTION, "job_rss_limit_exceeded", "exits non-zero"],
-    forbidden: [/stack trace/i, /die without JSON/i, /not wrapped in the usual/i]
+    required: [RSS_CLI_ASSERTION, "job_rss_limit_exceeded", "exits non-zero", "rendering.md#streamed-final-video"],
+    forbidden: [/stack trace/i, /die without JSON/i, /not wrapped in the usual/i,
+      /bounded producer-to-encoder handoff\s+remains future work/i, /Final browser delivery also runs Core's materialised-sequence preflight/i]
   },
   {
     path: "docs/public/FEATURES.md",

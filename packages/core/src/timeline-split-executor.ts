@@ -22,6 +22,8 @@ export function executeLayerSplit(motion: MotionDocument, input: LayerSplitAtMs)
   const sourceTrackIndexes = tracks.map((track, index) => (track.id === layer.trackId || track.layerIds?.includes(layer.id) ? index : -1)).filter((index) => index !== -1);
   for (const trackIndex of sourceTrackIndexes) if (tracks[trackIndex].locked) throw new Error(`Source track is locked: ${tracks[trackIndex].id}.`);
   if (layer.locked === true) throw new Error(`Cannot edit locked layer: ${layer.id}.`);
+  // The loader can retain malformed tracks. Reject unreadable entries and wrong track shapes
+  // before rewriting so a split cannot silently drop them and make invalid input appear valid.
   assertReadableLayerKeyframes(layer, layerIndex, "Layer split");
   assertArrayKeyframeTracks(layer, layerIndex);
 
@@ -81,6 +83,8 @@ function splitLayerKeyframes(keyframes: MotionLayer["keyframes"], atMs: number):
   if (!keyframes) return { original: undefined, split: undefined };
   const original: Record<string, MotionKeyframe[]> = {};
   const split: Record<string, MotionKeyframe[]> = {};
+  // Use stored target names so both halves retain dynamic targets such as shader uniforms.
+  // Unsupported names also survive so validation can report them at their actual paths.
   for (const [target, frames] of Object.entries(keyframes)) {
     if (!Array.isArray(frames) || frames.length === 0) continue;
     const sorted = [...frames].sort((left, right) => left.atMs - right.atMs);
@@ -97,6 +101,8 @@ function boundaryKeyframe(target: string, keyframes: MotionKeyframe[], atMs: num
   const isColor = COLOR_KEYFRAME_TARGETS.has(target as MotionKeyframeTarget);
   const isDiscreteString = DISCRETE_STRING_KEYFRAME_TARGETS.has(target as MotionKeyframeTarget);
   const value = isColor ? interpolateColor(keyframes, atMs) : isDiscreteString ? interpolateString(keyframes, atMs) : interpolateNumber(keyframes, atMs);
+  // The track may still hold values of the wrong type for its target. A fallback would
+  // invent a boundary value and hide that authoring error.
   if (value === null) {
     const expected = isColor ? "a colour string" : isDiscreteString ? "a string" : "a finite number";
     throw new Error(`Layer split cannot compute a boundary value for ${target} at ${atMs}ms: every keyframe on this target must hold ${expected}, and at least one does not. Fix the values on ${target} and split again; inventing a boundary value here would write animation the author never authored.`);

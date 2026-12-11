@@ -24,7 +24,6 @@ export default defineConfig({
     testNamePattern: /analytic particle|bounded particles|particle payloads|particle fields|particle field/i,
     setupFiles: ["./scripts/public/vitest-setup-job-stores.ts"],
     fileParallelism: false,
-    minWorkers: 1,
     maxWorkers: 1,
     testTimeout: 45_000,
     hookTimeout: 45_000

@@ -11,12 +11,12 @@ first — it will tell you whether what you found is a boundary crossing or a do
 
 ## Reporting
 
-Use GitHub's **private vulnerability reporting** on this repository: the *Security* tab →
-*Report a vulnerability*. That opens a private advisory visible only to the maintainer.
+To report a vulnerability privately, open the
+[ShellX Motion security advisories on GitHub](https://github.com/martinsbrezauckis/shellx-motion/security/advisories)
+and choose **Report a vulnerability**. GitHub sends the report privately to the maintainers.
 
-If that option is not available to you, open a public issue that says only that you have a security
-report and asks for a private channel. **Do not put the details in it.** A one-line issue with no
-technical content is not a disclosure; a proof of concept in a public issue is.
+If the button is unavailable, you can open a public issue asking for a private reporting channel.
+Keep the vulnerability details in the private report.
 
 There is no bug bounty and no payment. Credit in the advisory and the fix commit is offered to
 anyone who wants it, and withheld from anyone who does not.
@@ -61,12 +61,8 @@ operations — attaching the receipt is usually faster than describing the run.
 
 ## Supported versions
 
-Pre-1.0, and shipped as a **source release**: you clone this tree, build it, and run it from here.
-There is no published binary and no signed in-place update channel, so there are no back-ported
-security branches to speak of.
-
-Only the current default branch is supported. Fixes land there; if you are running an older commit,
-the remedy is to update. Report against the newest commit you can reproduce on, and say which one.
+Only the latest ShellX Motion release is supported. If you use an older version, update to the
+latest release and include the version you tested in your report.
 
 ## What happens next
 

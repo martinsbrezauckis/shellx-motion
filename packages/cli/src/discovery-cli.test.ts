@@ -88,6 +88,14 @@ describe("MCI-1 discovery CLI", () => {
     });
   });
 
+  it("lists both doctor selectors in top-level help", async () => {
+    await expect(runCli(["--help"])).resolves.toMatchObject({
+      commands: expect.arrayContaining([
+        expect.objectContaining({ name: "doctor", usage: "shellx-motion doctor [--json] [--operation <operation>] [--probe-gpu]" })
+      ])
+    });
+  });
+
   it("does not touch network, provider/auth, renderer, connector execution, or output state", async () => {
     const output = await mkdtemp(join(tmpdir(), "shellx-motion-discovery-read-only-"));
     created.push(output);

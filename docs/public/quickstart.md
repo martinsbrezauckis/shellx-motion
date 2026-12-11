@@ -5,12 +5,11 @@ for Design Studio and ShellX Cut. A Motion project is a **package**: a folder of
 data (`motion.json`, `assets/`, `data/`, `receipts/`, `manifest.json`).
 Almost every layer type is pure data — shapes, text, keyframes, environments, particles, and
 fixed 3D scenes declare what to draw and cannot execute anything, reach the network implicitly,
-or raise host resource limits. The exception is deliberate: a `web`, `html`, or `canvas` layer
-points at an HTML file inside the package and Motion loads it in Chromium **with JavaScript
-enabled**, so a package containing one runs its own script when you render it. That code is
-fenced — network denied by default, reads confined to the package — but it is code, so treat a
-package from an untrusted source the way you would treat any downloaded script. See
-[security-model.md](security-model.md).
+or raise host resource limits. A `web`, `html`, or `canvas` layer can execute package-local
+JavaScript in an admitted Chromium session. The ordinary CLI browser final render refuses active
+script layers with `script_provenance_unresolved`. Use the
+[agent-authored script cookbook](agent-authored-scripts.md) for the host-approved route and its
+provenance requirements. See the [security model](security-model.md) for the execution fence.
 
 This page gets you from an empty shell to an unlocked local Workbench or a verified package render.
 
@@ -126,10 +125,10 @@ the exit code, is what a render actually produced. See
 - **Rendered media and preview frames** are written to the `--out` path you give
   each command. The examples above use `.scratch/` for scratch output; nothing is
   written back into the source package unless you point `--out` there.
-- **Receipts** land in three different places depending on the command, and one
-  command emits none at all:
-  - Package-producing automation and `render-batch` put the receipt inside the package they created, at
-    `<--out package>/receipts/`.
+- **Receipts** follow the command's output.
+  - Package-producing template automation writes beneath the output package's `receipts/`.
+    `render-batch` writes into the batch workspace's `receipts/`. See the
+    [receipt destination table](receipts-and-trust.md#where-receipts-live) for the batch envelope fields.
   - `preview` writes the receipt beside the frame in its `--out` directory.
     `capture-browser` instead requires an absent `--out` directory and publishes
     one closed capture bundle containing the frame, receipt, and any requested
@@ -201,14 +200,14 @@ passes only its non-secret `file:` URL to the operating-system opener. The page 
 to the Workbench, which clears it from the browser address and exchanges it for the persistent
 per-user key. Motion removes the handoff after a successful claim, opener failure, or shutdown, and
 the server consumes the value before cleanup so a cleanup failure cannot make it reusable. Ordinary
-Workbench URLs still show the manual Connect field when no session is present. The **Connections**
-page exposes one-click agent setup and copyable local MCP and Debug API details without writing the
-key into agent configuration.
+Workbench URLs still show the manual Connect field when no session is present. The
+[Connections guide](connections.md) covers one-click agent setup and copyable local MCP and Debug
+API details. The bridge reads its per-start credential from local discovery.
 
 The Engine Room includes this documentation viewer, a receipts history built from
 the `motion.receipts.*` commands, a **reveal in file manager** action on receipt
-cards (so artifacts an agent created are easy to find on disk), and a shared update status. The CLI
-checks the official release channel at startup and every 30 minutes; **Check now** refreshes the same
-cached result. No project content or telemetry is sent, and agent discovery reports the same status
-the About page shows. See [Agent integration](agent-integration.md) for the transports and
-[Security model](security-model.md) for the loopback and capability guarantees.
+cards (so artifacts an agent created are easy to find on disk), and a shared update status.
+The running Debug Server behind Workbench checks the release channel at startup and every
+30 minutes with automatic checks enabled. **Check now** refreshes the result shared by About and
+agent discovery. See the [update channel guide](security-model.md#the-automatic-quiet-update-channel)
+and [Agent integration](agent-integration.md).

@@ -3,10 +3,9 @@
  * It stores no executor or resolved path: a future coordinator must re-resolve opaque references
  * through its trusted host context before it can execute anything.
  */
-import { randomUUID } from "node:crypto";
-import { constants, type Stats } from "node:fs";
-import { link, lstat, mkdir, open, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { readSettledBindingFile, writeNoClobber } from "./binding-journal-file";
 import { canonicalJson } from "./canonical-json";
 import {
   MOTION_CONNECTOR_JOB_BINDING_MAX_BYTES,
@@ -127,7 +126,8 @@ export class MotionConnectorJobBindingJournal {
       return isMissing(error) ? { kind: "missing" } : { kind: "invalid" };
     }
     try {
-      const raw = (await readBindingFile(path)).toString("utf8");
+      const bytes = await readSettledBindingFile(path, MOTION_CONNECTOR_JOB_BINDING_MAX_BYTES, () => this.assertRoot());
+      const raw = bytes.toString("utf8");
       const binding = parseMotionConnectorJobBinding(JSON.parse(raw) as unknown);
       if (raw !== serializeBinding(binding) || binding.jobId !== jobId) return { kind: "invalid" };
       if (binding.callerId !== callerId) return current ? { kind: "invalid" } : { kind: "missing" };
@@ -144,71 +144,6 @@ function serializeBinding(binding: MotionConnectorJobBinding): string {
     throw new Error(`Connector job binding exceeds its ${MOTION_CONNECTOR_JOB_BINDING_MAX_BYTES}-byte limit.`);
   }
   return serialized;
-}
-
-async function writeNoClobber(path: string, serialized: string): Promise<boolean> {
-  const temporary = `${path}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(temporary, serialized, { encoding: "utf8", flag: "wx", mode: 0o600 });
-    try {
-      // `link` is atomic and refuses EEXIST, unlike rename which overwrites the prior binding.
-      await link(temporary, path);
-      return true;
-    } catch (error) {
-      if (isAlreadyExists(error)) return false;
-      throw error;
-    }
-  } finally {
-    await rm(temporary, { force: true }).catch(() => {});
-  }
-}
-
-/**
- * Read the direct child of a host-owned runtime root without following a leaf symlink, accepting a
- * replacement while it is read, or allocating beyond the journal cap.  Runtime state may sit
- * under an OS-owned parent such as /tmp, so authority is established at the configured root.
- */
-async function readBindingFile(path: string): Promise<Buffer> {
-  const before = await lstat(path);
-  assertBindingFile(before);
-  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
-  try {
-    const opened = await handle.stat();
-    assertBindingFile(opened);
-    if (!sameFile(before, opened)) throw new Error("Connector job binding changed before it was opened.");
-    const bytes = Buffer.allocUnsafe(opened.size + 1);
-    let offset = 0;
-    while (offset < bytes.byteLength) {
-      const { bytesRead } = await handle.read(bytes, offset, bytes.byteLength - offset, offset);
-      if (bytesRead === 0) break;
-      offset += bytesRead;
-    }
-    const after = await handle.stat();
-    const lexicalAfter = await lstat(path);
-    if (offset !== opened.size || !sameFile(opened, after) || !sameFile(after, lexicalAfter) || lexicalAfter.isSymbolicLink()) {
-      throw new Error("Connector job binding changed while it was read.");
-    }
-    assertBindingFile(after);
-    assertBindingFile(lexicalAfter);
-    return bytes.subarray(0, offset);
-  } finally {
-    await handle.close();
-  }
-}
-
-function assertBindingFile(metadata: Stats): void {
-  if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.nlink !== 1 || !Number.isSafeInteger(metadata.size)
-    || metadata.size < 2 || metadata.size > MOTION_CONNECTOR_JOB_BINDING_MAX_BYTES) {
-    throw new Error("Connector job binding must be a bounded single-link regular non-symlink file.");
-  }
-}
-
-function sameFile(left: Stats, right: Stats): boolean {
-  return left.dev === right.dev && left.ino === right.ino && left.size === right.size && left.mtimeMs === right.mtimeMs;
-}
-
-function isAlreadyExists(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException | undefined)?.code === "EEXIST";
 }
 
 function isMissing(error: unknown): boolean {

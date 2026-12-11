@@ -11,7 +11,7 @@
  * warning still fails.
  */
 import assert from "node:assert/strict";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../packages/cli/src/main";
@@ -22,20 +22,17 @@ import {
   MOTION_DENSITY_ADVISORY,
   readDeliveredMedia
 } from "./render-smoke-status";
-import { assertPrivateRepoScratchPath, preparePrivateRepoScratch } from "./repo-scratch.mjs";
+import { assertPrivateRepoScratchPath, createPrivateRepoScratchRun } from "./repo-scratch.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
-const scratchRoot = await preparePrivateRepoScratch(repoRoot);
-const outDir = join(scratchRoot, "connectors", "script-cut-smoke");
-const scriptPath = join(scratchRoot, "sources", "script-cut-smoke.json");
+const runRoot = await createPrivateRepoScratchRun(repoRoot, "script-cut-smoke");
+const outDir = join(runRoot, "connector");
+const scriptPath = join(runRoot, "script-cut-smoke.json");
+const qualityScratchRoot = join(runRoot, "quality");
 
+await mkdir(outDir, { mode: 0o700 });
 await assertPrivateRepoScratchPath(repoRoot, outDir);
-await assertPrivateRepoScratchPath(repoRoot, scriptPath);
-await rm(outDir, { recursive: true, force: true });
-await rm(scriptPath, { force: true });
-await mkdir(outDir, { recursive: true, mode: 0o700 });
-await mkdir(dirname(scriptPath), { recursive: true, mode: 0o700 });
 assert.equal(Number((await stat(outDir)).mode) & 0o777, 0o700, "script-to-Cut smoke output root must remain private under umask 0002");
 await writeFile(scriptPath, `${JSON.stringify(scriptedVideo(), null, 2)}\n`, "utf8");
 
@@ -118,12 +115,13 @@ const quality = await runCli([
   "--max-changed-pixels", "230400",
   "--max-mean-diff", "4",
   "--min-psnr-db", "34"
-], { scratchRoot: join(scratchRoot, "quality", "script-cut-smoke") });
+], { scratchRoot: qualityScratchRoot });
 assert(quality.ok, `Script-to-Cut post-delivery quality check failed: ${JSON.stringify(quality, null, 2)}`);
 
 console.log(JSON.stringify({
   ok: true,
   command: "connector.script-cut-smoke",
+  runRoot,
   scriptPath,
   packageDir: result.packageDir,
   cutPlanPath,

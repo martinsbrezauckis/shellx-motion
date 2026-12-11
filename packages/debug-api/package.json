@@ -1,12 +1,12 @@
 {
   "name": "@shellx-motion/debug-api",
-  "version": "0.2.69",
+  "version": "0.2.70",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./internal/package-edit-transaction": "./src/internal/package-edit-transaction.ts",
-    "./internal/gltf-object-scene-package": "./src/internal/gltf-object-scene-package.ts",
+    "./internal/gltf-object-scene-package": "./src/unadopted/gltf-object-scene-package/gltf-object-scene-package.ts",
     "./internal/layout-authority-repair": "./src/internal/layout-authority-repair.ts",
     "./internal/physics-bake-durable": "./src/internal/physics-bake-durable.ts",
     "./internal/physics-bake-rapier": "./src/internal/physics-bake-rapier.ts",

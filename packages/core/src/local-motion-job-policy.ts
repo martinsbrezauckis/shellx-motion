@@ -36,6 +36,19 @@ export function localMotionJobPolicyFromEnvironment(
   };
 }
 
+export function validateLocalMotionJobPolicy(policy: LocalMotionJobPolicy): void {
+  const bounds: Array<[keyof LocalMotionJobPolicy, number, number]> = [
+    ["maxConcurrentJobs", 1, 16], ["maxQueueDepth", 0, 1_024], ["maxQueueWaitMs", 100, 60 * 60_000],
+    ["maxWallClockMs", 100, 24 * 60 * 60_000], ["minFreeScratchBytes", 0, 16 * 1024 * GIB],
+    ["scratchReservationBytes", 0, 16 * 1024 * GIB], ["maxProcessTreeRssBytes", 64 * MIB, 1024 * GIB],
+    ["rssPollIntervalMs", 25, 60_000],
+  ];
+  for (const [key, min, max] of bounds) {
+    const value = policy[key];
+    if (!Number.isSafeInteger(value) || value < min || value > max) throw new Error(`Motion local job policy ${key} must be an integer from ${min} to ${max}.`);
+  }
+}
+
 function boundedEnvInteger(raw: string | undefined, fallback: number, min: number, max: number): number {
   if (raw === undefined || raw.trim() === "") return fallback;
   const value = Number(raw);

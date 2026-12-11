@@ -6,7 +6,7 @@ import { MotionJobCoordinator, type MotionJobCoordinatorExecution } from "./job-
 import { MotionJobIdentityClaimHandle, MotionJobIdentityClaimStore } from "./job-identity-claim-store";
 import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry } from "./job-registry";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const roots: string[] = [];
 const CALLER_ID = "cut:workspace";
@@ -23,7 +23,7 @@ async function coordinator() {
     leases, records, eventsRoot,
     identityClaims: new MotionJobIdentityClaimStore({ claimRoot: join(root, "job-identity-claims") })
   });
-  await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), async () => {
+  await withTestWorkspace(root, async () => {
     const initialized = await jobs.submit({
       jobId: "cut:cancellation-test-initialization", callerId: "cut:cancellation-test-initialization",
       lane: "test", operation: "test.initialization", execute: async () => ({ ok: true })

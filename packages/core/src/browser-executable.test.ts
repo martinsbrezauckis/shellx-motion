@@ -23,7 +23,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, posix, win32 } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import {
   browserExecutableCandidates,
   findMotionBrowserExecutable,
@@ -340,18 +340,21 @@ describe.skipIf(!posixOnly || !fullPathCacheAuthority)("the Playwright cache sca
 describe("an explicit SHELLX_MOTION_BROWSER pin fails closed", () => {
   it("refuses to substitute a cached browser when the pin names a path with no file at it", async () => {
     const root = await cacheRoot();
-    plantBuild(root, "chromium-1200");
+    const build = join(root, "chromium-1200");
+    const cacheExecutable = process.platform === "win32" ? join(build, "chrome-win64", "chrome.exe")
+      : process.platform === "darwin" ? join(build, "chrome-mac", "Chromium.app", "Contents", "MacOS", "Chromium")
+      : join(build, "chrome-linux64", "chrome");
+    mkdirSync(dirname(cacheExecutable), { recursive: true, mode: 0o700 });
+    writeFileSync(cacheExecutable, "", { mode: 0o700 });
+    const missing = join(root, "missing-chrome.exe");
 
-    await withBrowserEnv({ playwrightBrowsersPath: root, browserPath: "/opt/shellx/chrom" }, () => {
-      // THE finding: this used to return the cache entry and report `source: "path"`, so a
-      // one-character typo silently handed control to whatever the scan ranked highest — and was
-      // indistinguishable in the report from having set no pin at all.
+    await withBrowserEnv({ playwrightBrowsersPath: root, browserPath: missing }, () => {
       expect(findMotionBrowserExecutable()).toBe(null);
       expect(browserExecutableCandidates()).toEqual([]);
       const location = resolveMotionBrowserExecutable();
       expect(location.source).toBe("override");
-      expect(location.executable).toBe("/opt/shellx/chrom");
-      expect(location.problem).toContain("/opt/shellx/chrom");
+      expect(location.executable).toBe(missing);
+      expect(location.problem).toContain(JSON.stringify(missing));
       expect(location.problem).toMatch(/no file exists there/);
       expect(motionBrowserOverrideProblem()).toBe(location.problem);
     });

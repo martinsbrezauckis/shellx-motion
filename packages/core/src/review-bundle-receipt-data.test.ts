@@ -1,7 +1,6 @@
-import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { basename, join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { withReviewBundleReceiptTraversalTestHooks } from "./internal/review-bundle-receipt-traversal-test-hooks";
+import { mkdir, mkdtemp, realpath, rename, rm, symlink, writeFile } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExistingDirectoryAuthority } from "./output-path-topology";
 import { withTestWorkspace } from "./test-workspace.test-support";
 import {
@@ -12,23 +11,83 @@ import {
   REVIEW_BUNDLE_RECEIPT_TRAVERSAL_LIMITS
 } from "./review-bundle-receipt-data";
 
+const race = vi.hoisted(() => ({
+  beforeOpen: undefined as { path: string; replace: () => Promise<void> } | undefined,
+  afterScan: undefined as { path: string; replace: () => Promise<void> } | undefined,
+  entries: undefined as { root: string; names: string[] } | undefined
+}));
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  // Linux opens children relative to a retained descriptor. Match the exact parent and leaf
+  // without resolving the leaf itself, since it is the entry being replaced.
+  async function beforeOpen(path: string): Promise<void> {
+    const target = race.beforeOpen;
+    if (!target || basename(path) !== basename(target.path)) return;
+    if (path !== target.path && (!path.startsWith("/proc/self/fd/")
+      || await actual.realpath(dirname(path)) !== dirname(target.path))) return;
+    race.beforeOpen = undefined;
+    await target.replace();
+  }
+  return {
+    ...actual,
+    open: async (...args: Parameters<typeof actual.open>) => {
+      await beforeOpen(String(args[0]));
+      return await actual.open(...args);
+    },
+    opendir: async (...args: Parameters<typeof actual.opendir>) => {
+      const path = String(args[0]);
+      await beforeOpen(path);
+      const dir = await actual.opendir(...args);
+      const entries = race.entries;
+      if (entries && (path === entries.root || (path.startsWith("/proc/self/fd/")
+        && await actual.realpath(path) === entries.root))) {
+        const iterate = dir[Symbol.asyncIterator].bind(dir);
+        dir[Symbol.asyncIterator] = async function* () {
+          for await (const entry of iterate()) {
+            yield entry;
+            for (const name of entries.names) yield Object.assign(Object.create(entry) as typeof entry, { name });
+          }
+          return undefined;
+        };
+      }
+      const target = race.afterScan;
+      if (target && (path === target.path || (path.startsWith("/proc/self/fd/")
+        && await actual.realpath(path) === target.path))) {
+        const iterate = dir[Symbol.asyncIterator].bind(dir);
+        // Replace the name after the real cursor is exhausted, before traversal rechecks identity.
+        dir[Symbol.asyncIterator] = async function* () {
+          yield* iterate();
+          race.afterScan = undefined;
+          await target.replace();
+          return undefined;
+        };
+      }
+      return dir;
+    }
+  };
+});
+
 const roots: string[] = [];
 
 afterEach(async () => {
+  race.beforeOpen = undefined;
+  race.afterScan = undefined;
+  race.entries = undefined;
   await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true })));
 });
 
 describe("direct review-bundle receipt admission", () => {
-  it("refuses an over-full receipt tree before ingesting all candidate receipts", async () => {
+  it("admits 256 receipt names before reading a leaf and refuses 257", async () => {
     await withinWorkspace(async (parent) => {
-      const receiptsRoot = await mkdtemp(join(parent, "shellx-motion-review-receipt-bound-"));
-      roots.push(receiptsRoot);
+      const authority = await fixtureReceiptScan(parent, "receipt.json", "{");
+      const names = Array.from({ length: 255 }, (_, index) => `synthetic-${index}.json`);
+      race.entries = { root: authority.path, names };
 
-      await Promise.all(Array.from({ length: 257 }, async (_, index) => {
-        await writeFile(join(receiptsRoot, `${String(index).padStart(3, "0")}.receipt.json`), receiptBytes("review-receipt-bound"));
-      }));
-
-      await expect(readReviewBundleReceiptEntries(receiptsRoot))
+      // The first real leaf has invalid JSON, so this error proves the scan reached ingestion.
+      await expect(readReviewBundleReceiptEntries(authority.path, authority)).rejects.toThrow(SyntaxError);
+      names.push("one-too-many.json");
+      await expect(readReviewBundleReceiptEntries(authority.path, authority))
         .rejects.toThrow(/Review bundle receipt traversal exceeds the 256-file limit/);
     });
   });
@@ -61,18 +120,20 @@ describe("direct review-bundle receipt admission", () => {
     });
   });
 
-  it("refuses non-receipt tree noise after the bounded entry scan", async () => {
+  it("admits 4,096 entries and refuses 4,097 even when most are non-receipts", async () => {
     await withinWorkspace(async (parent) => {
-      const receiptsRoot = await mkdtemp(join(parent, "shellx-motion-review-receipt-entries-"));
-      roots.push(receiptsRoot);
-      await Promise.all(Array.from({ length: MAX_REVIEW_BUNDLE_RECEIPT_TREE_ENTRIES + 1 }, async (_, index) => {
-        await writeFile(join(receiptsRoot, `noise-${index}.txt`), "noise", "utf8");
-      }));
+      const authority = await fixtureReceiptScan(parent, "receipt.json", receiptBytes("entry-limit"));
+      const names = Array.from({ length: MAX_REVIEW_BUNDLE_RECEIPT_TREE_ENTRIES - 1 }, (_, index) => `noise-${index}.txt`);
+      race.entries = { root: authority.path, names };
 
-      await expect(readReviewBundleReceiptEntries(receiptsRoot))
-        .rejects.toThrow(new RegExp(`Review bundle receipt traversal exceeds the ${MAX_REVIEW_BUNDLE_RECEIPT_TREE_ENTRIES}-entry limit`));
+      await expect(readReviewBundleReceiptEntries(authority.path, authority)).resolves.toMatchObject([
+        { relativePath: "receipt.json", receipt: { id: "entry-limit" } }
+      ]);
+      names.push("one-too-many.txt");
+      await expect(readReviewBundleReceiptEntries(authority.path, authority))
+        .rejects.toThrow(/Review bundle receipt traversal exceeds the 4096-entry limit/);
     });
-  }, 45_000);
+  });
 
   it("refuses a selected root that was replaced after its authority was retained", async () => {
     await withinWorkspace(async (parent) => {
@@ -100,18 +161,14 @@ describe("direct review-bundle receipt admission", () => {
       await mkdir(nested, { mode: 0o700 });
       await writeFile(join(nested, "render.receipt.json"), receiptBytes("nested-admitted"));
       await writeFile(join(outside, "replacement.receipt.json"), receiptBytes("outside-replacement"));
-      let substituted = false;
+      race.beforeOpen = { path: await realpath(nested), replace: async () => {
+        await rename(nested, displaced);
+        await symlink(outside, nested, "dir");
+      } };
 
-      await expect(withReviewBundleReceiptTraversalTestHooks({
-        afterDirectoryClassifiedBeforeOpen: async (path) => {
-          if (substituted || basename(path) !== "nested") return;
-          await rename(nested, displaced);
-          await symlink(outside, nested, "dir");
-          substituted = true;
-        }
-      }, async () => await readReviewBundleReceiptEntries(receiptsRoot)))
+      await expect(readReviewBundleReceiptEntries(receiptsRoot))
         .rejects.toThrow(/directory changed while it was opened|symbolic link/i);
-      expect(substituted).toBe(true);
+      expect(race.beforeOpen).toBeUndefined();
     });
   });
 
@@ -125,18 +182,14 @@ describe("direct review-bundle receipt admission", () => {
       await Promise.all([mkdir(nested, { mode: 0o700 }), mkdir(replacement, { mode: 0o700 })]);
       await writeFile(join(nested, "render.receipt.json"), receiptBytes("nested-admitted"));
       await writeFile(join(replacement, "render.receipt.json"), receiptBytes("nested-replacement"));
-      let substituted = false;
+      race.beforeOpen = { path: await realpath(nested), replace: async () => {
+        await rename(nested, displaced);
+        await rename(replacement, nested);
+      } };
 
-      await expect(withReviewBundleReceiptTraversalTestHooks({
-        afterDirectoryClassifiedBeforeOpen: async (path) => {
-          if (substituted || basename(path) !== "nested") return;
-          await rename(nested, displaced);
-          await rename(replacement, nested);
-          substituted = true;
-        }
-      }, async () => await readReviewBundleReceiptEntries(receiptsRoot)))
+      await expect(readReviewBundleReceiptEntries(receiptsRoot))
         .rejects.toThrow(/directory changed while it was verified/i);
-      expect(substituted).toBe(true);
+      expect(race.beforeOpen).toBeUndefined();
     });
   });
 
@@ -151,18 +204,14 @@ describe("direct review-bundle receipt admission", () => {
       await Promise.all([mkdir(nested, { mode: 0o700 }), mkdir(replacement, { mode: 0o700 })]);
       await writeFile(join(nested, receiptName), receiptBytes("nested-admitted"));
       await writeFile(join(replacement, receiptName), receiptBytes("nested-replacement"));
-      let substituted = false;
+      race.afterScan = { path: await realpath(nested), replace: async () => {
+        await rename(nested, displaced);
+        await rename(replacement, nested);
+      } };
 
-      await expect(withReviewBundleReceiptTraversalTestHooks({
-        afterDirectoryTraversedBeforeRecheck: async (path) => {
-          if (substituted || basename(path) !== "nested") return;
-          await rename(nested, displaced);
-          await rename(replacement, nested);
-          substituted = true;
-        }
-      }, async () => await readReviewBundleReceiptEntries(receiptsRoot)))
+      await expect(readReviewBundleReceiptEntries(receiptsRoot))
         .rejects.toThrow(/directory changed while it was verified/i);
-      expect(substituted).toBe(true);
+      expect(race.afterScan).toBeUndefined();
     });
   });
 
@@ -221,22 +270,18 @@ describe("direct review-bundle receipt admission", () => {
       const receiptsRoot = await mkdtemp(join(parent, "shellx-motion-review-receipt-leaf-race-"));
       const receiptPath = join(receiptsRoot, "render.receipt.json");
       const displaced = join(receiptsRoot, "render-admitted.receipt.json");
-      const outside = await mkdtemp(join(parent, "shellx-motion-review-receipt-leaf-outside-"));
-      roots.push(receiptsRoot, outside);
+      const replacement = join(receiptsRoot, "replacement.txt");
+      roots.push(receiptsRoot);
       await writeFile(receiptPath, receiptBytes("leaf-admitted"));
-      await writeFile(join(outside, "replacement.receipt.json"), receiptBytes("leaf-replacement"));
-      let substituted = false;
+      await writeFile(replacement, receiptBytes("leaf-replacement"));
+      race.beforeOpen = { path: await realpath(receiptPath), replace: async () => {
+        await rename(receiptPath, displaced);
+        await rename(replacement, receiptPath);
+      } };
 
-      await expect(withReviewBundleReceiptTraversalTestHooks({
-        afterReceiptPreflight: async (path) => {
-          if (substituted || path !== receiptPath) return;
-          await rename(receiptPath, displaced);
-          await symlink(join(outside, "replacement.receipt.json"), receiptPath, "file");
-          substituted = true;
-        }
-      }, async () => await readReviewBundleReceiptEntries(receiptsRoot)))
-        .rejects.toThrow(/bounded regular non-symlink|changed while it was read/i);
-      expect(substituted).toBe(true);
+      await expect(readReviewBundleReceiptEntries(receiptsRoot))
+        .rejects.toThrow(/changed before it was read/i);
+      expect(race.beforeOpen).toBeUndefined();
     });
   });
 
@@ -274,9 +319,18 @@ function receiptBytes(id: string, minimumByteLength?: number): Buffer {
   return bytes;
 }
 
+async function fixtureReceiptScan(parent: string, name: string, bytes: string | Buffer) {
+  const root = await mkdtemp(join(parent, "shellx-motion-review-receipt-scan-"));
+  roots.push(root);
+  await writeFile(join(root, name), bytes);
+  const authority = await ExistingDirectoryAuthority.acquire(await realpath(root));
+  // These synthetic entries measure the real counters. The disk-backed cases exercise root rechecks.
+  return { path: authority.path, assertCurrent: async () => {} };
+}
+
 async function withinWorkspace<T>(action: (parent: string) => Promise<T>): Promise<T> {
   const parent = resolve(".scratch");
-  await mkdir(parent, { recursive: true });
+  await mkdir(parent, { recursive: true, mode: 0o700 });
   if (process.platform === "win32") return await action(parent);
   return await withTestWorkspace(parent, async () => await action(parent));
 }

@@ -29,7 +29,11 @@ export const NESTED_SHAPE_DOCUMENT_LIMITS = Object.freeze({
   maxNodes: 4_096
 });
 
-/** Reserve a fallback for every candidate before any richer block is selected. */
+/**
+ * Reserve a fallback for every candidate before any richer block is selected.
+ * @param {readonly {bytes: number, nodes: number}[]} costs
+ * @param {{maxBytes: number, maxNodes: number}} limits
+ */
 export function reserveNestedFallbackBudget(costs, limits = NESTED_SHAPE_DOCUMENT_LIMITS) {
   let bytes = 0;
   let nodes = 0;

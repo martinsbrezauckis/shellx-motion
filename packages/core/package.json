@@ -1,10 +1,13 @@
 {
   "name": "@shellx-motion/core",
-  "version": "0.2.69",
+  "version": "0.2.70",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./internal/audio-quality": "./src/audio-quality.ts",
+    "./internal/bounded-data-snapshot": "./src/bounded-data-snapshot.ts",
+    "./internal/frame-sampling": "./src/frame-sampling.ts",
     "./internal/linear-srgb-sdr-final": "./src/linear-srgb-sdr-final-route.ts",
     "./internal/canonical-json": "./src/canonical-json.ts",
     "./internal/linear-srgb-sdr-final-math": "./src/linear-srgb-sdr-final-math.ts",
@@ -31,8 +34,9 @@
     "./internal/checkpoint-storyboard-retained-trace-profile": "./src/internal/checkpoint-storyboard/checkpoint-storyboard-retained-trace-profile.ts",
     "./internal/checkpoint-storyboard-retained-trace-preview": "./src/internal/checkpoint-storyboard/checkpoint-storyboard-retained-trace-preview.ts",
     "./internal/checkpoint-storyboard-data-recipe": "./src/internal/checkpoint-storyboard/checkpoint-storyboard-data-recipe.ts",
-    "./internal/checkpoint-storyboard-frame-manifest": "./src/internal/checkpoint-storyboard/checkpoint-storyboard-frame-manifest.ts",
+    "./internal/checkpoint-storyboard-frame-manifest": "./src/internal/checkpoint-storyboard/unadopted/checkpoint-storyboard-frame-manifest.ts",
     "./internal/scene-recipe": "./src/internal/scene-recipe/scene-recipe.ts",
+    "./internal/quality-sample": "./src/quality-sample.ts",
     "./test-support": "./src/tool-environment.test-support.ts"
   },
   "files": [
@@ -46,6 +50,18 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
+      },
+      "./internal/audio-quality": {
+        "types": "./dist/audio-quality.d.ts",
+        "default": "./dist/audio-quality.js"
+      },
+      "./internal/bounded-data-snapshot": {
+        "types": "./dist/bounded-data-snapshot.d.ts",
+        "default": "./dist/bounded-data-snapshot.js"
+      },
+      "./internal/frame-sampling": {
+        "types": "./dist/frame-sampling.d.ts",
+        "default": "./dist/frame-sampling.js"
       },
       "./internal/linear-srgb-sdr-final": {
         "types": "./dist/linear-srgb-sdr-final-route.d.ts",
@@ -139,6 +155,10 @@
         "types": "./dist/internal/checkpoint-storyboard/checkpoint-storyboard-data-recipe.d.ts",
         "default": "./dist/internal/checkpoint-storyboard/checkpoint-storyboard-data-recipe.js"
       },
+      "./internal/quality-sample": {
+        "types": "./dist/quality-sample.d.ts",
+        "default": "./dist/quality-sample.js"
+      },
       "./internal/scene-recipe": {
         "types": "./dist/internal/scene-recipe/scene-recipe.d.ts",
         "default": "./dist/internal/scene-recipe/scene-recipe.js"
@@ -148,6 +168,6 @@
   "scripts": {
     "build": "node ../../scripts/public/build.mjs --package @shellx-motion/core",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests --testTimeout=45000"
+    "test": "vitest run --passWithNoTests"
   }
 }

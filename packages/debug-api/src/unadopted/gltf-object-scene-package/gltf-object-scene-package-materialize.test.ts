@@ -15,8 +15,8 @@ import {
   GLTF_OBJECT_STORY_SCHEMA,
 } from "@shellx-motion/core/internal/scene-recipe";
 import { createTrustedWorkspaceAnchor } from "@shellx-motion/core/internal/trusted-host-workspace";
-import { snapshotPackageEditTree } from "../package-edit-tree-snapshot.js";
-import { renderGltfObjectScenePackagePreviewAtUs } from "../../internal/gltf-object-scene-package-preview.js";
+import { snapshotPackageEditTree } from "../../domains/package-edit-tree-snapshot.js";
+import { renderGltfObjectScenePackagePreviewAtUs } from "./gltf-object-scene-package-preview.js";
 import { C7A3F_RECEIPT_PATH, C7A3F_SIDECAR_PATH } from "./gltf-object-scene-package-facts-private.js";
 import {
   materializeGltfObjectScenePackage,

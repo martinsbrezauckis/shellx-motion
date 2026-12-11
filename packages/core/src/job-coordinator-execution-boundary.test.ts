@@ -12,9 +12,9 @@ import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry } from "./job-registry";
 import type { MotionJobQueryResult } from "./job-view";
 import type { ActiveJob as CoreActiveJob, ReplayableJob as CoreReplayableJob } from "./index";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
 import { createMotionRenderPlan } from "./render-plan";
 import { MotionRenderPlanStore } from "./render-plan-store";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 declare module "./job-coordinator" {
   interface ActiveJob {
@@ -35,7 +35,6 @@ interface Fixture {
   readonly root: string;
   readonly eventsRoot: string;
   readonly jobs: MotionJobCoordinator;
-  readonly anchor: Awaited<ReturnType<typeof createTrustedWorkspaceAnchor>>;
 }
 
 async function fixture(): Promise<Fixture> {
@@ -51,10 +50,9 @@ async function fixture(): Promise<Fixture> {
       eventsRoot,
       identityClaims: new MotionJobIdentityClaimStore({ claimRoot: join(root, "claims") }),
       renderPlans: new MotionRenderPlanStore({ planRoot: join(root, "plans") })
-    }),
-    anchor: await createTrustedWorkspaceAnchor(root)
+    })
   };
-  await inFixture(value, async () => {
+  await withTestWorkspace(value.root, async () => {
     const initialized = await value.jobs.submit({
       jobId: "cut:phase-b-initialization", callerId: "cut:phase-b-initialization", lane: "test", operation: "test.initialization",
       execute: async () => ({ ok: true })
@@ -67,10 +65,6 @@ async function fixture(): Promise<Fixture> {
     await settleSuccessfulJob(value, "cut:phase-b-initialization", "cut:phase-b-initialization");
   });
   return value;
-}
-
-async function inFixture<T>(value: Fixture, operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(value.anchor, operation);
 }
 
 /**
@@ -189,7 +183,7 @@ describe("MotionJobCoordinator execution-kernel boundary", () => {
   it("preserves byte-exact observable event order and outcomes across success, failure, cancellation, retry, and replay", async () => {
     const value = await fixture();
 
-    await inFixture(value, async () => {
+    await withTestWorkspace(value.root, async () => {
     await expect(value.jobs.submit({
       jobId: "cut:phase-b-success", callerId: CALLER_ID, lane: "test", operation: "test.success",
       execute: async () => ({ ok: true })

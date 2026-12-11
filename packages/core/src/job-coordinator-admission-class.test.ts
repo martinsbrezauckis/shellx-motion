@@ -5,24 +5,28 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MotionJobCoordinator } from "./job-coordinator";
 import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry } from "./job-registry";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
 import { createMotionRenderPlan, type MotionRenderPlan } from "./render-plan";
 import { motionRenderAdmissionFileName, MotionRenderAdmissionStore } from "./render-admission-store";
 import { MotionRenderPlanStore } from "./render-plan-store";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true }))); });
 
-async function workspace<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
+async function waitForSubmissionGate(reached: Promise<void>, submission: Promise<unknown>): Promise<void> {
+  // The fixture can reject or return a failure before it reaches the instrumented operation.
+  const completedBeforeGate = submission.then((result) => {
+    throw new Error(`Fixture submission completed before reaching its gate: ${JSON.stringify(result)}`);
+  });
+  await Promise.race([reached, completedBeforeGate]);
 }
 
 async function settleSuccessfulJob(root: string, jobs: MotionJobCoordinator, callerId: string, jobId: string): Promise<void> {
   // `submit` returns after durable submission. On a known successful job, `retry` is an exact
   // completion fence: it awaits settlement, then returns nonretryable without starting new work.
-  await expect(workspace(root, async () => await jobs.retry({ jobId, callerId })))
+  await expect(withTestWorkspace(root, async () => await jobs.retry({ jobId, callerId })))
     .resolves.toMatchObject({ ok: false, code: "job_not_retryable" });
-  await expect(workspace(root, async () => await jobs.jobView().get({ jobId, callerId })))
+  await expect(withTestWorkspace(root, async () => await jobs.jobView().get({ jobId, callerId })))
     .resolves.toMatchObject({ ok: true, job: { state: "succeeded" } });
 }
 
@@ -70,6 +74,16 @@ function coordinator(root: string, admissions = new MotionRenderAdmissionStore({
 }
 
 describe("MotionJobCoordinator durable admission class", () => {
+  it("reports a rejected fixture submission before waiting on an unreached gate", async () => {
+    const failure = new Error("fixture setup failed");
+    const submission = Promise.reject(failure);
+    await expect(submission).rejects.toBe(failure);
+    const unreached = new Promise<void>(() => {});
+    // Let promise handlers run before treating an unresolved wait as a hang.
+    const nextTurn = new Promise<void>((resolve) => setImmediate(resolve));
+    await expect(Promise.race([waitForSubmissionGate(unreached, submission), nextTurn])).rejects.toBe(failure);
+  });
+
   it("allows a legacy-planless class replay but never lets that id switch to planned", async () => {
     const root = await mkdtemp(join(tmpdir(), "shellx-motion-admission-replay-"));
     roots.push(root);
@@ -78,36 +92,42 @@ describe("MotionJobCoordinator durable admission class", () => {
     const jobId = "cut:legacy-class";
     let executions = 0;
     const legacy = { jobId, callerId, lane: "ffmpeg", frameLane: "gpu" as const, operation: "render.final", execute: async () => { executions += 1; return { ok: true }; } };
-    await expect(workspace(root, async () => await jobs.submit(legacy))).resolves.toMatchObject({ ok: true, value: { jobId } });
+    await expect(withTestWorkspace(root, async () => await jobs.submit(legacy))).resolves.toMatchObject({ ok: true, value: { jobId } });
     await eventually(async () => executions, (value) => value === 1);
     await settleSuccessfulJob(root, jobs, callerId, jobId);
-    await expect(workspace(root, async () => await jobs.submit(legacy))).resolves.toMatchObject({ ok: true, value: { jobId } });
+    await expect(withTestWorkspace(root, async () => await jobs.submit(legacy))).resolves.toMatchObject({ ok: true, value: { jobId } });
     await eventually(async () => executions, (value) => value === 2);
     await settleSuccessfulJob(root, jobs, callerId, jobId);
-    await expect(workspace(root, async () => await jobs.submit({ ...legacy, renderPlan: plan(), execute: async () => ({ ok: true }) })))
+    await expect(withTestWorkspace(root, async () => await jobs.submit({ ...legacy, renderPlan: plan(), execute: async () => ({ ok: true }) })))
       .resolves.toMatchObject({ ok: false, code: "job_id_conflict" });
-    await expect(workspace(root, async () => await admissions.read({ callerId, jobId })))
+    await expect(withTestWorkspace(root, async () => await admissions.read({ callerId, jobId })))
       .resolves.toEqual({ ok: true, admission: { mode: "legacy-planless" } });
-    await expect(workspace(root, async () => await plans.read({ callerId, jobId }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
+    await expect(withTestWorkspace(root, async () => await plans.read({ callerId, jobId }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
   });
 
   it("fails closed on corrupt and unreadable admission classes before execution", async () => {
     const root = await mkdtemp(join(tmpdir(), "shellx-motion-admission-invalid-"));
-    const target = await mkdtemp(join(tmpdir(), "shellx-motion-admission-target-"));
-    roots.push(root, target);
+    roots.push(root);
     const callerId = "cut:admission-invalid";
     const jobId = "cut:admission-invalid";
     const { jobs } = coordinator(root);
     const admissionsRoot = join(root, "render-admissions");
-    await workspace(root, async () => await new MotionRenderAdmissionStore({ admissionRoot: admissionsRoot }).bind({ callerId, jobId, admission: { mode: "legacy-planless" } }));
+    await withTestWorkspace(root, async () => await new MotionRenderAdmissionStore({ admissionRoot: admissionsRoot }).bind({ callerId, jobId, admission: { mode: "legacy-planless" } }));
     await writeFile(join(admissionsRoot, motionRenderAdmissionFileName(callerId, jobId)), "{not-json}");
     let executions = 0;
-    await expect(workspace(root, async () => await jobs.submit({ jobId, callerId, lane: "ffmpeg", operation: "render.final", execute: async () => { executions += 1; return { ok: true }; } })))
+    await expect(withTestWorkspace(root, async () => await jobs.submit({ jobId, callerId, lane: "ffmpeg", operation: "render.final", execute: async () => { executions += 1; return { ok: true }; } })))
       .resolves.toMatchObject({ ok: false, code: "job_plan_invalid" });
     const unsafe = join(root, "unsafe-admissions");
-    await symlink(target, unsafe, "dir");
+    // A regular file blocks directory admission on Windows without requiring symlink privileges.
+    if (process.platform === "win32") {
+      await writeFile(unsafe, "not a directory");
+    } else {
+      const target = await mkdtemp(join(tmpdir(), "shellx-motion-admission-target-"));
+      roots.push(target);
+      await symlink(target, unsafe, "dir");
+    }
     const unsafeJobs = coordinator(root, new MotionRenderAdmissionStore({ admissionRoot: unsafe })).jobs;
-    await expect(workspace(root, async () => await unsafeJobs.submit({ jobId: "cut:admission-unreadable", callerId, lane: "ffmpeg", operation: "render.final", execute: async () => { executions += 1; return { ok: true }; } })))
+    await expect(withTestWorkspace(root, async () => await unsafeJobs.submit({ jobId: "cut:admission-unreadable", callerId, lane: "ffmpeg", operation: "render.final", execute: async () => { executions += 1; return { ok: true }; } })))
       .resolves.toMatchObject({ ok: false, code: "capability_unavailable" });
     expect(executions).toBe(0);
   });
@@ -128,16 +148,20 @@ describe("MotionJobCoordinator durable admission class", () => {
     const jobId = "cut:planless-first";
     let firstExecutions = 0;
     let secondExecutions = 0;
-    const winner = workspace(root, async () => await first.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", execute: async () => { firstExecutions += 1; return { ok: true }; } }));
-    await classBound;
-    await expect(workspace(root, async () => await second.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", renderPlan: plan(), execute: async () => { secondExecutions += 1; return { ok: true }; } })))
-      .resolves.toMatchObject({ ok: false, code: "job_id_conflict" });
-    release();
+    const winner = withTestWorkspace(root, async () => await first.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", execute: async () => { firstExecutions += 1; return { ok: true }; } }));
+    try {
+      await waitForSubmissionGate(classBound, winner);
+      await expect(withTestWorkspace(root, async () => await second.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", renderPlan: plan(), execute: async () => { secondExecutions += 1; return { ok: true }; } })))
+        .resolves.toMatchObject({ ok: false, code: "job_id_conflict" });
+    } finally {
+      release();
+      await Promise.allSettled([winner]);
+    }
     await expect(winner).resolves.toMatchObject({ ok: true, value: { jobId } });
     await eventually(async () => firstExecutions, (value) => value === 1);
     await settleSuccessfulJob(root, first.jobs, callerId, jobId);
-    await expect(workspace(root, async () => await first.admissions.read({ callerId, jobId }))).resolves.toEqual({ ok: true, admission: { mode: "legacy-planless" } });
-    await expect(workspace(root, async () => await first.plans.read({ callerId, jobId }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
+    await expect(withTestWorkspace(root, async () => await first.admissions.read({ callerId, jobId }))).resolves.toEqual({ ok: true, admission: { mode: "legacy-planless" } });
+    await expect(withTestWorkspace(root, async () => await first.plans.read({ callerId, jobId }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
     expect(secondExecutions).toBe(0);
   });
 
@@ -158,17 +182,21 @@ describe("MotionJobCoordinator durable admission class", () => {
     const retainedPlan = plan();
     let firstExecutions = 0;
     let secondExecutions = 0;
-    const winner = workspace(root, async () => await first.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", renderPlan: retainedPlan, execute: async () => { firstExecutions += 1; return { ok: true }; } }));
-    await classBound;
-    await expect(workspace(root, async () => await second.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", execute: async () => { secondExecutions += 1; return { ok: true }; } })))
-      .resolves.toMatchObject({ ok: false, code: "job_id_conflict" });
-    release();
+    const winner = withTestWorkspace(root, async () => await first.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", renderPlan: retainedPlan, execute: async () => { firstExecutions += 1; return { ok: true }; } }));
+    try {
+      await waitForSubmissionGate(classBound, winner);
+      await expect(withTestWorkspace(root, async () => await second.jobs.submit({ jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", execute: async () => { secondExecutions += 1; return { ok: true }; } })))
+        .resolves.toMatchObject({ ok: false, code: "job_id_conflict" });
+    } finally {
+      release();
+      await Promise.allSettled([winner]);
+    }
     await expect(winner).resolves.toMatchObject({ ok: true, value: { jobId } });
     await eventually(async () => firstExecutions, (value) => value === 1);
     await settleSuccessfulJob(root, first.jobs, callerId, jobId);
-    await expect(workspace(root, async () => await first.admissions.read({ callerId, jobId })))
+    await expect(withTestWorkspace(root, async () => await first.admissions.read({ callerId, jobId })))
       .resolves.toEqual({ ok: true, admission: { mode: "planned", planFingerprint: retainedPlan.fingerprint } });
-    await expect(workspace(root, async () => await first.plans.read({ callerId, jobId })))
+    await expect(withTestWorkspace(root, async () => await first.plans.read({ callerId, jobId })))
       .resolves.toMatchObject({ ok: true, plan: { fingerprint: retainedPlan.fingerprint } });
     expect(secondExecutions).toBe(0);
   });
@@ -176,13 +204,17 @@ describe("MotionJobCoordinator durable admission class", () => {
   it("lets only one sibling coordinator execute a planless same-id submission", async () => {
     const root = await mkdtemp(join(tmpdir(), "shellx-motion-admission-planless-peer-"));
     roots.push(root);
+    // Both coordinators use the same fixture time so a wall-clock correction during the pause
+    // cannot place the winning terminal record before its creation time.
+    const nowMs = Date.now();
+    const now = () => nowMs;
     const firstLeases = new MotionJobLeaseDirectory({ leaseRoot: join(root, "leases") });
     const first = new MotionJobCoordinator({
-      leases: firstLeases, records: new MotionJobRegistry({ recordRoot: join(root, "records") }), eventsRoot: join(root, "events"),
+      leases: firstLeases, records: new MotionJobRegistry({ recordRoot: join(root, "records") }), eventsRoot: join(root, "events"), now,
       renderPlans: new MotionRenderPlanStore({ planRoot: join(root, "render-plans") }), renderAdmissions: new MotionRenderAdmissionStore({ admissionRoot: join(root, "render-admissions") })
     });
     const second = new MotionJobCoordinator({
-      leases: new MotionJobLeaseDirectory({ leaseRoot: join(root, "leases") }), records: new MotionJobRegistry({ recordRoot: join(root, "records") }), eventsRoot: join(root, "events"),
+      leases: new MotionJobLeaseDirectory({ leaseRoot: join(root, "leases") }), records: new MotionJobRegistry({ recordRoot: join(root, "records") }), eventsRoot: join(root, "events"), now,
       renderPlans: new MotionRenderPlanStore({ planRoot: join(root, "render-plans") }), renderAdmissions: new MotionRenderAdmissionStore({ admissionRoot: join(root, "render-admissions") })
     });
     const announce = firstLeases.announce.bind(firstLeases);
@@ -200,12 +232,16 @@ describe("MotionJobCoordinator durable admission class", () => {
     };
     let firstExecutions = 0;
     let secondExecutions = 0;
-    const firstSubmit = workspace(root, async () => await first.submit({ ...input, execute: async () => { firstExecutions += 1; return { ok: true }; } }));
-    await paused;
-    const secondSubmit = workspace(root, async () => await second.submit({ ...input, execute: async () => { secondExecutions += 1; return { ok: true }; } }));
-    releaseAnnounce();
+    const firstSubmit = withTestWorkspace(root, async () => await first.submit({ ...input, execute: async () => { firstExecutions += 1; return { ok: true }; } }));
+    try {
+      await waitForSubmissionGate(paused, firstSubmit);
+      await expect(withTestWorkspace(root, async () => await second.submit({ ...input, execute: async () => { secondExecutions += 1; return { ok: true }; } })))
+        .resolves.toMatchObject({ ok: false, code: "job_not_terminal" });
+    } finally {
+      releaseAnnounce();
+      await Promise.allSettled([firstSubmit]);
+    }
     await expect(firstSubmit).resolves.toMatchObject({ ok: true, value: { jobId: input.jobId } });
-    await expect(secondSubmit).resolves.toMatchObject({ ok: false, code: "job_not_terminal" });
     await eventually(async () => firstExecutions, (value) => value === 1);
     await settleSuccessfulJob(root, first, input.callerId, input.jobId);
     expect(secondExecutions).toBe(0);

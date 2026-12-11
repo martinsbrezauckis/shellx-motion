@@ -163,7 +163,7 @@ export function npmPackDryRunCommand(platform = process.platform, nodeExecutable
  * Ask npm what a pack would contain, without writing a tarball.
  *
  * @param {string} packageDir
- * @param {{platform?: NodeJS.Platform, nodeExecutable?: string, pathExists?: (path: string) => boolean, execFile?: typeof execFileSync}} [options]
+ * @param {{platform?: NodeJS.Platform, nodeExecutable?: string, pathExists?: (path: string) => boolean, execFile?: (file: string, args: string[], options: import("node:child_process").ExecFileSyncOptionsWithStringEncoding) => string}} [options]
  * @returns {string[]} packed paths relative to the package root
  */
 export function npmPackDryRun(packageDir, options = {}) {

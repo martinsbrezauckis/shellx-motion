@@ -44,6 +44,20 @@ describe("ShellX Motion online manual", () => {
     expect(manualIcon.equals(canonical)).toBe(true);
   });
 
+  it("places dedicated-directory guidance alongside the rooted start recipe", async () => {
+    const guidance = "Use a dedicated directory for these roots, never your home folder, a drive root, the repository root or a shared temp folder.";
+    const manual = await readFile(new URL("index.html", manualRoot), "utf8");
+    const recordsJson = manual.match(/<script type="application\/json" data-interface-map-data>(.+)<\/script>/)?.[1];
+    const records = JSON.parse(recordsJson ?? "{}") as Record<string, { steps: string[] }>;
+    const steps = records["motion.start.start_motion"]!.steps;
+    const recipe = steps.findIndex((step) => step.startsWith("`pnpm start -- --authoring-input-root"));
+    expect(recipe).toBeGreaterThanOrEqual(0);
+    expect(steps[recipe + 1]).toBe(guidance);
+
+    const connections = await readFile(new URL("docs/public/connections.md", root), "utf8");
+    expect(connections.split("## Headless setup", 1)[0]).toContain(guidance);
+  });
+
   it("keeps agent template references out of the human manual", async () => {
     const html = await readFile(new URL("index.html", manualRoot), "utf8");
     expect(html).not.toMatch(/data-template=|id="templates"|workbench\/gallery|<h[1-6][^>]*>\s*Templates\s*</i);

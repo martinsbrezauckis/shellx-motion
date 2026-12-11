@@ -1,14 +1,9 @@
-/**
- * Run-scoped storage primitives for machine-wide job leases.
- *
- * A caller-facing job id can be reused, so the mutable lease needs a second, per-run identity.
- * Each nonce gets its own directory. Removing that directory is the no-recreate boundary: an old
- * heartbeat cannot write through a released parent or into a successor's differently named run.
- */
+/** Each nonce has its own directory so a late heartbeat cannot recreate or overwrite a run. */
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { lstat, mkdir, open, readdir, rename, rm, writeFile, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import { motionJobFileKey } from "./job-id-file";
 import type { MotionJobLeaseRecord } from "./job-lease-types";
@@ -40,12 +35,7 @@ export function compareMotionJobLeaseRunNonce(left: string | undefined, right: s
   return leftValue < rightValue ? -1 : leftValue > rightValue ? 1 : 0;
 }
 
-/**
- * The one lease-root entry name a record may live under: `<key>--<nonce>.lease` for a run directory,
- * `<key>.lease.json` for a flat record written before runs had nonces. Writers derive their paths
- * from it and enumeration counts a record only under it, so a second name for the same evidence (a
- * link, a copy, a renamed directory) can never make one holder count twice.
- */
+/** Writers and enumeration share one canonical entry name per run or flat legacy record. */
 function motionJobLeaseEntryName(jobId: string, runNonce: string | undefined): string {
   const key = motionJobFileKey(jobId);
   return runNonce === undefined ? `${key}.lease.json` : `${key}--${runNonce}.lease`;
@@ -66,33 +56,21 @@ export async function writeMotionJobLeaseJsonAtomic(path: string, value: unknown
 export const MAX_MOTION_JOB_LEASE_RECORD_BYTES = 64 * 1024;
 
 /**
- * The lease root is shared by every Motion process of the user, so an entry in it is untrusted until
- * read. The name must first be a regular file and not a symbolic link (lstat). The open then neither
- * follows a final symbolic link nor waits for a FIFO writer (O_NONBLOCK), the descriptor must be the
- * very file whose name was admitted (same device and file id), and at most the byte cap is read.
- * Without this a FIFO planted between promotion and the verification listing blocked `claim()`
- * forever while the heartbeat kept the promoted slot admitted.
- *
- * Windows defines neither flag, so there the open follows a link. The name admission refuses a link
- * that is already in place, and the identity comparison refuses one swapped in after it. Stats are
- * read as bigint because NTFS file ids are 64-bit and lose precision as numbers. The comparison
- * relies on lstat and fstat reporting the same device and file id for one file, as local POSIX
- * filesystems and NTFS do.
+ * Require a regular file at both lstat and fstat. Where supported, avoid final links and FIFO
+ * waits at open. Compare bigint device and file IDs to detect a swap, including on Windows
+ * where these flags are unavailable and NTFS IDs can exceed number precision.
  */
 const LEASE_RECORD_OPEN_FLAGS = constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0);
 
-/**
- * Reads of a record whose name and descriptor disagree before it is refused. Every honest update
- * replaces `lease.json` by an atomic rename, so a heartbeat landing between the lstat and the open
- * makes them disagree although both are genuine records. Refusing that read is not harmless:
- * enumeration removes an unreadable record, so it would delete a live holder's lease. A planted link
- * is refused on the re-read, at the lstat.
- */
+// Re-read after an identity mismatch: an atomic heartbeat may have replaced a genuine lease.
 const LEASE_RECORD_READ_ATTEMPTS = 3;
+const WINDOWS_SHARING_READ_DELAY_MS = 5;
 const LEASE_RECORD_REPLACED = Symbol("lease record replaced between lstat and open");
 
-/** Every attempt saw a concurrent update or sharing error. Leave the record for the next scan. */
+/** Every attempt saw replacement or sharing contention. Leave the record for the next scan. */
 export const LEASE_RECORD_UNSETTLED = Symbol("lease record kept changing while it was read");
+const LEASE_RECORD_SHARING_BUSY = Symbol("Windows sharing contention prevented a read");
+type SettledLeaseRead = MotionJobLeaseRecord | null | typeof LEASE_RECORD_UNSETTLED;
 
 /** Read one lease only after its persisted shape passes the storage boundary checks. */
 export async function readMotionJobLeaseRecord(path: string, unattributedCallerId: string): Promise<MotionJobLeaseRecord | null> {
@@ -100,11 +78,15 @@ export async function readMotionJobLeaseRecord(path: string, unattributedCallerI
   return record === LEASE_RECORD_UNSETTLED ? null : record;
 }
 
-/** As {@link readMotionJobLeaseRecord}, but reports a record that never held still as unsettled. */
-export async function readMotionJobLeaseRecordSettling(path: string, unattributedCallerId: string): Promise<MotionJobLeaseRecord | null | typeof LEASE_RECORD_UNSETTLED> {
-  for (let attempt = 0; attempt < LEASE_RECORD_READ_ATTEMPTS; attempt += 1) {
+/** As {@link readMotionJobLeaseRecord}, but preserves why an unreadable record should be kept. */
+export async function readMotionJobLeaseRecordSettling(path: string, unattributedCallerId: string): Promise<SettledLeaseRead> {
+  for (let remaining = LEASE_RECORD_READ_ATTEMPTS; remaining > 0; remaining -= 1) {
     const record = await readMotionJobLeaseRecordOnce(path, unattributedCallerId);
-    if (record !== LEASE_RECORD_REPLACED) return record;
+    if (record === LEASE_RECORD_SHARING_BUSY) {
+      if (remaining > 1) await delay(WINDOWS_SHARING_READ_DELAY_MS);
+    } else if (record !== LEASE_RECORD_REPLACED) {
+      return record;
+    }
   }
   return LEASE_RECORD_UNSETTLED;
 }
@@ -112,7 +94,7 @@ export async function readMotionJobLeaseRecordSettling(path: string, unattribute
 async function readMotionJobLeaseRecordOnce(
   path: string,
   unattributedCallerId: string
-): Promise<MotionJobLeaseRecord | null | typeof LEASE_RECORD_REPLACED> {
+): Promise<MotionJobLeaseRecord | null | typeof LEASE_RECORD_REPLACED | typeof LEASE_RECORD_SHARING_BUSY> {
   let handle: FileHandle | undefined;
   try {
     const named = await lstat(path, { bigint: true });
@@ -125,7 +107,7 @@ async function readMotionJobLeaseRecordOnce(
     return text === null ? null : parseMotionJobLeaseRecord(JSON.parse(text), unattributedCallerId);
   } catch (error) {
     // Windows may refuse a read while a peer replaces the file. Retry before treating it as unreadable.
-    return isRetryableWindowsSharingError(error) ? LEASE_RECORD_REPLACED : null;
+    return isRetryableWindowsSharingError(error) ? LEASE_RECORD_SHARING_BUSY : null;
   } finally {
     await handle?.close().catch(() => {});
   }
@@ -238,11 +220,12 @@ function positiveSafeInteger(value: unknown): number | null {
   return integer !== null && integer > 0 ? integer : null;
 }
 
+const pendingRunWrites = new Map<string, Promise<void>>();
+
 /** Filesystem layout and publication operations for nonce-protected modern lease runs. */
 export class MotionJobLeaseRunStorage {
   private readonly runtime: PrivateMotionRuntimeDirectory;
-  /** Tail of each run's queue of read-modify-write cycles; an entry exists only while one is queued. */
-  private readonly pendingWrites = new Map<string, Promise<void>>();
+  private readonly pendingLegacyWrites = new Map<string, Promise<void>>();
 
   constructor(
     private readonly root: string,
@@ -256,24 +239,20 @@ export class MotionJobLeaseRunStorage {
   }
 
   /**
-   * Run one read-modify-write cycle of a lease record with no other cycle on the same run interleaved.
-   *
-   * Each cycle reads a record, changes one field and renames the whole file back, so two overlapping
-   * cycles lose the earlier update: a heartbeat that read "pending" and wrote after the run was
-   * promoted turned a holder back into a waiter, which lets another process take the same slot.
-   * Only the owning process writes a run's record, so serialising within this storage instance is
-   * sufficient. A task must not call `serialize` for the same run again.
+   * Serialize mutations of a run between directory instances in the owning process.
+   * A task must not queue another task for the same run while it holds the queue.
    */
   async serialize<T>(run: MotionJobLeaseRun | string, task: () => Promise<T>): Promise<T> {
-    const key = typeof run === "string" ? `legacy\0${run}` : `${run.jobId}\0${run.runNonce}`;
-    const result = (this.pendingWrites.get(key) ?? Promise.resolve()).then(task);
+    const writes = typeof run === "string" ? this.pendingLegacyWrites : pendingRunWrites;
+    const key = typeof run === "string" ? run : run.runNonce.toLowerCase();
+    const result = (writes.get(key) ?? Promise.resolve()).then(task);
     // The queue tail must never reject, or one failed cycle would fail every later one.
     const tail = result.then(() => undefined, () => undefined);
-    this.pendingWrites.set(key, tail);
+    writes.set(key, tail);
     try {
       return await result;
     } finally {
-      if (this.pendingWrites.get(key) === tail) this.pendingWrites.delete(key);
+      if (writes.get(key) === tail) writes.delete(key);
     }
   }
 
@@ -299,26 +278,41 @@ export class MotionJobLeaseRunStorage {
     }
   }
 
+  /** Return false when the run has vanished from a still-usable lease root. */
+  async writeAdmission(run: MotionJobLeaseRun, record: MotionJobLeaseRecord): Promise<boolean> {
+    await this.assertCurrent();
+    const path = this.recordPath(run);
+    try {
+      await writeMotionJobLeaseJsonAtomic(path, record, this.pid);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException | undefined)?.code !== "ENOENT") throw error;
+      // A missing temporary source can also cause ENOENT. Check the actual run.
+      try {
+        await lstat(path);
+      } catch (lookupError) {
+        if ((lookupError as NodeJS.ErrnoException | undefined)?.code !== "ENOENT") throw lookupError;
+        // If the root still coordinates other jobs, the caller can announce a fresh run.
+        await this.assertCurrent();
+        return false;
+      }
+      throw error;
+    }
+  }
+
   async release(run: MotionJobLeaseRun): Promise<void> {
     await this.assertCurrent();
     await rm(this.directoryPath(run), { recursive: true, force: true });
   }
 
   /**
-   * Read modern and legacy entries, deleting only records that ceased to be live evidence.
-   *
-   * Any Motion process of the user can add entries here, so an entry is evidence only when it is the
-   * object its suffix promises (a real directory for a run, a regular file for a flat legacy record,
-   * never a link to either) and the record inside names that same entry. O_NOFOLLOW guards only the
-   * final `lease.json`; without these checks a `.lease` link to a holder's directory returned that
-   * holder twice and refused a free slot. A valid, live record under any other name (a copy, or a
-   * 0.1.0-era folded name whose writer may still be running and re-reading it) is skipped without
-   * being counted or removed, and so is a record that kept changing while it was read. Anything
-   * else is removed like a corrupt record; removing a link unlinks the link, never its target.
+   * Count only live records under canonical, non-link entries. Preserve live misnamed records
+   * because an older writer may still use the name. Leave unsettled reads for a later scan.
    */
   async readLive(
-    readRecord: (path: string) => Promise<MotionJobLeaseRecord | null | typeof LEASE_RECORD_UNSETTLED>,
-    isAbandoned: (record: MotionJobLeaseRecord) => boolean
+    readRecord: (path: string) => Promise<SettledLeaseRead>,
+    isAbandoned: (record: MotionJobLeaseRecord) => boolean,
+    preserveRun?: MotionJobLeaseRun
   ): Promise<MotionJobLeaseRecord[]> {
     await this.assertCurrent();
     const entries = await readdir(this.root).catch(() => [] as string[]);
@@ -337,7 +331,9 @@ export class MotionJobLeaseRunStorage {
         if (motionJobLeaseEntryName(record.jobId, record.runNonce) === entry) live.push(record);
         continue;
       }
-      await rm(path, { recursive: facts.isDirectory(), force: true }).catch(() => {});
+      if (!preserveRun || path !== this.directoryPath(preserveRun)) {
+        await rm(path, { recursive: facts.isDirectory(), force: true }).catch(() => {});
+      }
     }
     return live;
   }

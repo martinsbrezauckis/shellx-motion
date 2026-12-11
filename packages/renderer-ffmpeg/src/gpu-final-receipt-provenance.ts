@@ -5,7 +5,7 @@ import type { StreamingFinalGpuVideoStagingEvidence, StreamingFinalProducerEvide
 import { exactDirectHybridEvidence } from "./gpu-final-direct-hybrid-evidence.js";
 import { gpuReadbackTransportIdentity } from "./gpu-readback-transport-evidence.js";
 import { exactGpuBehaviorEvidence } from "./gpu-final-behavior-evidence.js";
-import { readBoundedDataRecord } from "./bounded-data-snapshot.js";
+import { readBoundedDataRecord } from "@shellx-motion/core/internal/bounded-data-snapshot";
 import { gpuEnvironmentArenaEvidence } from "./gpu-environment-arena-evidence.js";
 
 export { gpuFinalEffectModuleReceiptInputHashes } from "./gpu-final-effect-module-evidence.js";

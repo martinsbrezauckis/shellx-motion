@@ -2,10 +2,6 @@ import { constants } from "node:fs";
 import { lstat, open, opendir, realpath, type FileHandle } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { compareCodeUnits } from "./canonical-json";
-import {
-  activeReviewBundleReceiptTraversalTestHooks,
-  type ReviewBundleReceiptTraversalTestHooks
-} from "./internal/review-bundle-receipt-traversal-test-hooks";
 import { ExistingDirectoryAuthority, type RetainedDirectoryAuthority } from "./output-path-topology";
 import {
   BoundedResourceBudget,
@@ -46,24 +42,12 @@ export async function readReviewBundleReceiptEntries(
   receiptsRoot: string,
   retainedRootAuthority?: RetainedDirectoryAuthority
 ): Promise<ReviewBundleReceiptEntry[]> {
-  return await readReviewBundleReceiptEntriesInternal(
-    receiptsRoot,
-    retainedRootAuthority,
-    activeReviewBundleReceiptTraversalTestHooks()
-  );
-}
-
-async function readReviewBundleReceiptEntriesInternal(
-  receiptsRoot: string,
-  retainedRootAuthority: RetainedDirectoryAuthority | undefined,
-  hooks: ReviewBundleReceiptTraversalTestHooks
-): Promise<ReviewBundleReceiptEntry[]> {
   const lexicalRoot = resolve(receiptsRoot);
   const rootAuthority = retainedRootAuthority
     ?? await ExistingDirectoryAuthority.acquire(await realpath(lexicalRoot));
   await assertApprovedReviewBundleReceiptsRoot(lexicalRoot, rootAuthority);
   const canonicalRoot = rootAuthority.path;
-  const paths = await listJsonFiles(canonicalRoot, rootAuthority, hooks);
+  const paths = await listJsonFiles(canonicalRoot, rootAuthority);
   const budget = new BoundedResourceBudget(REVIEW_BUNDLE_RECEIPT_TRAVERSAL_LIMITS, "Review bundle receipt traversal");
   const entries: ReviewBundleReceiptEntry[] = [];
   for (const path of paths) {
@@ -72,8 +56,7 @@ async function readReviewBundleReceiptEntriesInternal(
       label: "Review bundle receipt",
       budget,
       withinRoot: canonicalRoot,
-      captureIdentity: true,
-      ...(hooks.afterReceiptPreflight ? { afterPreflight: async () => await hooks.afterReceiptPreflight!(path) } : {})
+      captureIdentity: true
     });
     await assertApprovedReviewBundleReceiptsRoot(lexicalRoot, rootAuthority);
     const receipt = readReviewBundleReceipt(JSON.parse(source.bytes.toString("utf8")));
@@ -96,8 +79,7 @@ async function readReviewBundleReceiptEntriesInternal(
 
 async function listJsonFiles(
   root: string,
-  rootAuthority: RetainedDirectoryAuthority,
-  hooks: ReviewBundleReceiptTraversalTestHooks
+  rootAuthority: RetainedDirectoryAuthority
 ): Promise<string[]> {
   const files: string[] = [];
   let directoryCount = 0;
@@ -142,12 +124,10 @@ async function listJsonFiles(
                 throw new Error(`Review bundle receipt traversal exceeds the ${REVIEW_BUNDLE_RECEIPT_TRAVERSAL_LIMITS.maxPathDepth}-component path-depth limit.`);
               }
               const admission = await admitReviewReceiptDirectory(path);
-              await hooks.afterDirectoryClassifiedBeforeOpen?.(path);
               const child = await openReviewReceiptDirectory(path);
               try {
                 await assertCurrentReviewReceiptDirectoryEntry(directory, entry.name, child, admission);
                 await visit(child, childRelativePath, directoryDepth + 1);
-                await hooks.afterDirectoryTraversedBeforeRecheck?.(path);
                 await assertCurrentReviewReceiptDirectoryEntry(directory, entry.name, child, admission);
               } finally {
                 await child.close().catch(() => undefined);
@@ -176,13 +156,11 @@ async function listJsonFiles(
   const visit = async (
     directoryPath: string,
     relativePath: string,
-    directoryDepth: number,
-    afterDirentClassification: boolean
+    directoryDepth: number
   ): Promise<ReviewReceiptDirectoryIdentity> => {
     await rootAuthority.assertCurrent();
     admitDirectory();
     const admission = await admitReviewReceiptDirectory(directoryPath);
-    if (afterDirentClassification) await hooks.afterDirectoryClassifiedBeforeOpen?.(directoryPath);
     const directory = await openReviewReceiptDirectoryByPath(directoryPath, root, admission);
     try {
       await rootAuthority.assertCurrent();
@@ -195,8 +173,7 @@ async function listJsonFiles(
           if (directoryDepth >= REVIEW_BUNDLE_RECEIPT_TRAVERSAL_LIMITS.maxPathDepth - 1) {
             throw new Error(`Review bundle receipt traversal exceeds the ${REVIEW_BUNDLE_RECEIPT_TRAVERSAL_LIMITS.maxPathDepth}-component path-depth limit.`);
           }
-          const childAdmission = await visit(path, childRelativePath, directoryDepth + 1, true);
-          await hooks.afterDirectoryTraversedBeforeRecheck?.(path);
+          const childAdmission = await visit(path, childRelativePath, directoryDepth + 1);
           await assertCurrentReviewReceiptDirectoryPath(path, root, childAdmission);
         } else if (entry.isFile() && entry.name.endsWith(".json")) {
           admitReceiptFile(path);
@@ -208,7 +185,7 @@ async function listJsonFiles(
       await directory.close().catch(() => undefined);
     }
   };
-  await visit(root, "", 0, false);
+  await visit(root, "", 0);
   return files;
 }
 

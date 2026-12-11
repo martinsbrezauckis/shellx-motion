@@ -10,6 +10,8 @@ import {
 } from "./debug-api-reference-shape.mjs";
 
 const repoRoot = resolve(import.meta.dirname, "..", "..");
+const manifest = JSON.parse(readFileSync(resolve(repoRoot, "package.json"), "utf8"));
+const repository = new URL(manifest.repository.url).pathname.replace(/\.git$/, "");
 const reference = readFileSync(resolve(repoRoot, "docs/public/DEBUG_API_COMMANDS.md"), "utf8");
 const sourceDebugSchema = JSON.parse(readFileSync(resolve(repoRoot, "schemas/debug.json"), "utf8")) as {
   argEnums?: Record<string, unknown>;
@@ -69,7 +71,7 @@ describe("generated Debug API nested shape summaries", () => {
       const block = nestedSummary(contract.command);
       const source = canonicalSource(block);
       expect(source.command).toBe(contract.command);
-      expect(source.href).toBe(`../../schemas/debug.json#${source.pointer}`);
+      expect(source.href).toBe(`https://raw.githubusercontent.com${repository}/refs/heads/main/schemas/debug.json#${source.pointer}`);
       expect(resolveJsonPointer(sourceDebugSchema, source.pointer)).toBe(contract.argsSchema);
       expect(seen.has(`${source.command}|${source.pointer}`)).toBe(false);
       seen.add(`${source.command}|${source.pointer}`);

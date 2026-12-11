@@ -370,7 +370,10 @@ at a folder other accounts on the machine can write to.
 Two rules about that search are worth knowing before you hit them, because both
 are refusals rather than fallbacks:
 
-- **`SHELLX_MOTION_BROWSER` is a pin, not a hint.** It must be an ABSOLUTE path,
+- **`SHELLX_MOTION_BROWSER` is a pin, not a hint.** It must be an ABSOLUTE path
+  (on Windows a drive path such as `C:\Program Files\...` or a UNC share path;
+  a path with no drive letter, like `/opt/google/chrome/chrome`, is refused
+  because Windows would resolve it against the current drive),
   and if it names something Motion cannot use, Motion stops there — it will not
   quietly launch a different browser. `doctor` reports `chromium` as `broken`
   with `source: "override"` and names the value it rejected, so a typo shows up
@@ -731,13 +734,17 @@ scope. Crossing the admitted ceiling aborts the job with `job_rss_limit_exceeded
 failure is written to stdout as a structured JSON failure envelope (`ok: false`
 with `error.code: "job_rss_limit_exceeded"`) and the process exits non-zero.
 
-WebGL `environment` layers (rain / water / snow / fog), `effects.motionBlur`
-supersampling, and browser-lane particle work are real, but a full-length delivery
-render at 1080p is where their cost is paid. The narrower native seeded-particle
-path is CPU rasterization; it does not make WebGL, GPU, or physics-field claims. A
-render launches Chromium once and reuses a pooled context and page for the entire
-sequence, so **peak memory grows with the frame count**, not just with the
-complexity of one frame.
+Resource demand depends on the frame lane, scene, resolution, and host. The three delivery
+routes have different frame-retention behavior.
+
+- [Streamed final video](#streamed-final-video) hands one frame at a time to the encoder.
+  `retainedFrameCount: 0` attests that handoff. Chromium and FFmpeg still use process memory.
+- [Durable segmented final video](#durable-segmented-final-video) streams each bounded range
+  into a verified checkpoint on disk before final delivery. Segment length controls checkpoint
+  granularity. Peak RSS still depends on the scene and host.
+- The [materialized path](#materialised-sequence-preflight) retains a frame sequence before
+  encoding. Its preflight models the full frame count and can refuse before allocating that
+  sequence. The retained sequence can grow with frame count.
 
 `doctor --json` and `motion.platform.requirements` expose that exact process-wide capacity snapshot.
 The same snapshot selects point-cloud tiers: portable 8,192; elevated 16,384; dense 32,768; maximum
@@ -745,17 +752,11 @@ The same snapshot selects point-cloud tiers: portable 8,192; elevated 16,384; de
 refuses an oversized package before browser launch or native raster allocation; it never
 silently truncates the cloud.
 
-Plan capacity against the resolved budget on the render host. Segment a long piece to reduce
-the frame count per job, reduce `effects.motionBlur.samples` where the look permits it, and
-avoid overlapping environment layers that the composition does not need. Lowering
-`environment.quality` from `cinematic` to `preview` reduces shader depth layers and is recorded
-in the receipt, but its effect on peak process memory depends on the scene and host. Raising the
-ceiling is a host-operator decision; `maxConcurrentJobs` defaults to 2, so concurrent jobs share
-the machine's capacity.
-
-Every render receipt carries `resources.peakProcessTreeRssBytes` next to
-`resources.policy.maxProcessTreeRssBytes`. Render a short prefix, read the ratio,
-and scale it against the length you need rather than guessing.
+Reduce `effects.motionBlur.samples` where the look permits it, and limit overlapping
+environment layers. Lowering `environment.quality` from `cinematic` to `preview` reduces shader
+work. Concurrent jobs share the host's capacity. Measure a representative range on the target
+host and compare the receipt's `resources.peakProcessTreeRssBytes` with
+`resources.policy.maxProcessTreeRssBytes`. A short run gives a sample for that route and content.
 
 ### Materialised-sequence preflight
 
@@ -789,13 +790,15 @@ they produce their bounded sequence before invoking the encoder.
 submission.** `motion.render.final`, the CLI `render` command, and legacy SDK
 `render()` return a completed result. A long-lived Debug API/MCP or local SDK host
 calls `motion.job.submit` (or `submitRender()`), which returns a durable `jobId`
-before expensive work starts. Coordinator submission deliberately admits **only** an ordinary
-streamed final-video FFmpeg render. It refuses workflow capture (inline or by path), quality
+before expensive work starts. Submit an ordinary streamed final-video FFmpeg render, or supply
+the closed selector `segmented: { segmentFrames, resume? }` for durable segmented delivery.
+The coordinator refuses workflow capture (inline or by path), quality
 manifests, retained frames, dry runs, still/image-sequence presets, and every other
 materialisation selector; use blocking `motion.render.final` for those compatibility paths. For
 the admitted route, the coordinator owns the worker AbortSignal, so `motion.job.cancel` reaches
 the producer and encoder process tree. Its acknowledgement sets `cancelRequested`; terminal
-`cancelled` is written only after the worker has actually settled.
+`cancelled` is written only after the worker has settled. Use [Job status](JOB_STATUS.md)
+for event replay, terminal fields, and retry rules.
 
 Coordinator submission and controls require an authenticated owner principal. A direct local SDK
 or direct HTTP coordinator host configures a trusted `callerId` in its host context, never in an
@@ -837,7 +840,7 @@ result envelope — enough to look the job up afterwards, but not to watch it wh
 it runs, so **for a progress UI, always supply your own**. See
 [host-integration.md](host-integration.md) for the full contract.
 
-The local SDK exposes `submitRender()` for that same streamed-only lifecycle. Its handle provides
+The local SDK exposes `submitRender()` for the same streamed and segmented routes. Its handle provides
 `id`, `status()`, `events()`, `cancel()`, and `retry()` and must not claim terminal cancellation
 while a worker is still running. Supply `jobId` for a reconnecting progress client; Motion mints
 one only when it is safe to learn the id from the submission response. Its request type

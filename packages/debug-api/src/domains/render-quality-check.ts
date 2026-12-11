@@ -1,4 +1,5 @@
 /** Media, audio, frame, and baseline quality checks behind bounded analysis ports. */
+import { frameQualityFailure } from "@shellx-motion/core/internal/quality-sample";
 import {
   audioQualityMeasurementRequired,
   evaluateAudioQuality,
@@ -270,16 +271,14 @@ export async function dispatchRenderQualityCheckCommand(
       return qualityFailure({ ...failureBase, code: "visual_quality_failed", message: inspected.message, output: qualityOutput({ inputPath, media, audioLevels, framePath, atMs, checks }) });
     }
     quality = inspected.quality;
-    const thresholds: Array<[number, number, string]> = [
-      [quality.minBrightPixels, minBrightPixels ?? 0, "bright"],
-      [quality.minEdgePixels, minEdgePixels ?? 0, "edge"],
-      [quality.minTransparentPixels, minTransparentPixels ?? 0, "transparent"],
-      [quality.minNonTransparentPixels, minNonTransparentPixels ?? 0, "non-transparent"]
-    ];
-    for (const [actual, expected, label] of thresholds) {
-      if (actual < expected) {
-        return qualityFailure({ ...failureBase, code: "visual_quality_failed", message: `Extracted frame has ${actual} ${label} pixels; expected at least ${expected}.`, output: qualityOutput({ inputPath, media, audioLevels, framePath, atMs, quality, checks }) });
-      }
+    const frameError = frameQualityFailure(quality, {
+      minBrightPixels: minBrightPixels ?? 0,
+      minEdgePixels: minEdgePixels ?? 0,
+      minTransparentPixels: minTransparentPixels ?? 0,
+      minNonTransparentPixels: minNonTransparentPixels ?? 0
+    });
+    if (frameError) {
+      return qualityFailure({ ...failureBase, ...frameError, output: qualityOutput({ inputPath, media, audioLevels, framePath, atMs, quality, checks }) });
     }
     if (baselinePath) {
       visualDiff = await services.compareQualityFrames!(framePath, baselinePath);

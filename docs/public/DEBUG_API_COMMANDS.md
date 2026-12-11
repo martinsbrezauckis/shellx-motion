@@ -315,9 +315,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/58/argsSchema](../../schemas/debug.json#/contracts/58/argsSchema) (command "motion.package.script.author").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/58/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/58/argsSchema) (command "motion.package.script.author").
 
 ```text
 - args: type "object"; closed
@@ -860,9 +860,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/292/argsSchema](../../schemas/debug.json#/contracts/292/argsSchema) (command "motion.template.catalog").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/292/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/292/argsSchema) (command "motion.template.catalog").
 
 ```text
 - args: type "object"; closed
@@ -913,9 +913,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/293/argsSchema](../../schemas/debug.json#/contracts/293/argsSchema) (command "motion.template.plan").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/293/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/293/argsSchema) (command "motion.template.plan").
 
 ```text
 - args: type "object"; closed
@@ -1157,9 +1157,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/286/argsSchema](../../schemas/debug.json#/contracts/286/argsSchema) (command "motion.connector.script_to_cut").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/286/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/286/argsSchema) (command "motion.connector.script_to_cut").
 
 ```text
 - args: type "object"; closed
@@ -1218,9 +1218,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/288/argsSchema](../../schemas/debug.json#/contracts/288/argsSchema) (command "motion.connector.cut_generate_to_cut").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/288/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/288/argsSchema) (command "motion.connector.cut_generate_to_cut").
 Reason: "document_budget_cap".
 
 ### `motion.connector.template_to_cut`
@@ -1357,9 +1357,9 @@ Other arguments are accepted and passed through unread; this command does not cl
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/8/argsSchema](../../schemas/debug.json#/contracts/8/argsSchema) (command "motion.render.final").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/8/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/8/argsSchema) (command "motion.render.final").
 
 ```text
 - args: type "object"; additional properties allowed
@@ -1419,9 +1419,9 @@ Other arguments are accepted and passed through unread; this command does not cl
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/10/argsSchema](../../schemas/debug.json#/contracts/10/argsSchema) (command "motion.render.batch").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/10/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/10/argsSchema) (command "motion.render.batch").
 
 ```text
 - args: type "object"; additional properties allowed
@@ -1543,9 +1543,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/18/argsSchema](../../schemas/debug.json#/contracts/18/argsSchema) (command "motion.job.submit").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/18/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/18/argsSchema) (command "motion.job.submit").
 
 ```text
 - args: type "object"; closed
@@ -2129,9 +2129,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/39/argsSchema](../../schemas/debug.json#/contracts/39/argsSchema) (command "motion.audio.master.set").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/39/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/39/argsSchema) (command "motion.audio.master.set").
 
 ```text
 - args: type "object"; closed
@@ -2416,9 +2416,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/97/argsSchema](../../schemas/debug.json#/contracts/97/argsSchema) (command "motion.timeline.keyframe.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/97/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/97/argsSchema) (command "motion.timeline.keyframe.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.keyframe.delete`
@@ -2500,9 +2500,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/101/argsSchema](../../schemas/debug.json#/contracts/101/argsSchema) (command "motion.timeline.keyframe.easing.apply").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/101/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/101/argsSchema) (command "motion.timeline.keyframe.easing.apply").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.keyframe.shift`
@@ -2648,9 +2648,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/108/argsSchema](../../schemas/debug.json#/contracts/108/argsSchema) (command "motion.timeline.spatial.position.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/108/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/108/argsSchema) (command "motion.timeline.spatial.position.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.spatial.position.move`
@@ -2704,9 +2704,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/111/argsSchema](../../schemas/debug.json#/contracts/111/argsSchema) (command "motion.revision.transaction.plan").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/111/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/111/argsSchema) (command "motion.revision.transaction.plan").
 
 ```text
 - args: type "object"; closed
@@ -2769,9 +2769,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/112/argsSchema](../../schemas/debug.json#/contracts/112/argsSchema) (command "motion.revision.transaction").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/112/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/112/argsSchema) (command "motion.revision.transaction").
 
 ```text
 - args: type "object"; closed
@@ -2900,9 +2900,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/118/argsSchema](../../schemas/debug.json#/contracts/118/argsSchema) (command "motion.timeline.animation.preset.apply").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/118/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/118/argsSchema) (command "motion.timeline.animation.preset.apply").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.transition.presets`
@@ -2936,9 +2936,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/120/argsSchema](../../schemas/debug.json#/contracts/120/argsSchema) (command "motion.timeline.transition.preset.apply").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/120/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/120/argsSchema) (command "motion.timeline.transition.preset.apply").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.layer.create`
@@ -3313,9 +3313,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/140/argsSchema](../../schemas/debug.json#/contracts/140/argsSchema) (command "motion.timeline.checkpoint-storyboard.create").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/140/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/140/argsSchema) (command "motion.timeline.checkpoint-storyboard.create").
 
 ```text
 - args: type "object"; closed
@@ -3353,9 +3353,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/141/argsSchema](../../schemas/debug.json#/contracts/141/argsSchema) (command "motion.timeline.checkpoint-storyboard.inspect").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/141/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/141/argsSchema) (command "motion.timeline.checkpoint-storyboard.inspect").
 
 ```text
 - args: type "object"; closed
@@ -3381,9 +3381,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/142/argsSchema](../../schemas/debug.json#/contracts/142/argsSchema) (command "motion.timeline.checkpoint-storyboard.revise").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/142/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/142/argsSchema) (command "motion.timeline.checkpoint-storyboard.revise").
 
 ```text
 - args: type "object"; closed
@@ -3424,9 +3424,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/143/argsSchema](../../schemas/debug.json#/contracts/143/argsSchema) (command "motion.timeline.checkpoint-storyboard.remove").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/143/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/143/argsSchema) (command "motion.timeline.checkpoint-storyboard.remove").
 
 ```text
 - args: type "object"; closed
@@ -3451,9 +3451,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/144/argsSchema](../../schemas/debug.json#/contracts/144/argsSchema) (command "motion.timeline.checkpoint-storyboard.archive").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/144/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/144/argsSchema) (command "motion.timeline.checkpoint-storyboard.archive").
 
 ```text
 - args: type "object"; closed
@@ -3478,9 +3478,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/145/argsSchema](../../schemas/debug.json#/contracts/145/argsSchema) (command "motion.timeline.checkpoint-storyboard.materialize").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/145/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/145/argsSchema) (command "motion.timeline.checkpoint-storyboard.materialize").
 
 ```text
 - args: type "object"; closed
@@ -3505,9 +3505,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/146/argsSchema](../../schemas/debug.json#/contracts/146/argsSchema) (command "motion.timeline.checkpoint-storyboard.detach").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/146/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/146/argsSchema) (command "motion.timeline.checkpoint-storyboard.detach").
 
 ```text
 - args: type "object"; closed
@@ -3532,9 +3532,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/147/argsSchema](../../schemas/debug.json#/contracts/147/argsSchema) (command "motion.timeline.checkpoint-storyboard.behavior.resolve").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/147/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/147/argsSchema) (command "motion.timeline.checkpoint-storyboard.behavior.resolve").
 
 ```text
 - args: type "object"; closed
@@ -3559,9 +3559,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/148/argsSchema](../../schemas/debug.json#/contracts/148/argsSchema) (command "motion.timeline.checkpoint-storyboard.behavior.detach").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/148/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/148/argsSchema) (command "motion.timeline.checkpoint-storyboard.behavior.detach").
 
 ```text
 - args: type "object"; closed
@@ -3586,9 +3586,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/149/argsSchema](../../schemas/debug.json#/contracts/149/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation.resolve").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/149/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/149/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation.resolve").
 
 ```text
 - args: type "object"; closed
@@ -3613,9 +3613,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/150/argsSchema](../../schemas/debug.json#/contracts/150/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation.detach").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/150/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/150/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation.detach").
 
 ```text
 - args: type "object"; closed
@@ -3640,9 +3640,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/151/argsSchema](../../schemas/debug.json#/contracts/151/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation-action.resolve").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/151/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/151/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation-action.resolve").
 
 ```text
 - args: type "object"; closed
@@ -3667,9 +3667,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/152/argsSchema](../../schemas/debug.json#/contracts/152/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation-action.detach").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/152/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/152/argsSchema) (command "motion.timeline.checkpoint-storyboard.relation-action.detach").
 
 ```text
 - args: type "object"; closed
@@ -3694,9 +3694,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/153/argsSchema](../../schemas/debug.json#/contracts/153/argsSchema) (command "motion.timeline.checkpoint-storyboard.lifecycle.resolve").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/153/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/153/argsSchema) (command "motion.timeline.checkpoint-storyboard.lifecycle.resolve").
 
 ```text
 - args: type "object"; closed
@@ -3721,9 +3721,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/154/argsSchema](../../schemas/debug.json#/contracts/154/argsSchema) (command "motion.timeline.checkpoint-storyboard.lifecycle.detach").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/154/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/154/argsSchema) (command "motion.timeline.checkpoint-storyboard.lifecycle.detach").
 
 ```text
 - args: type "object"; closed
@@ -3748,9 +3748,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/155/argsSchema](../../schemas/debug.json#/contracts/155/argsSchema) (command "motion.timeline.checkpoint-storyboard.geometry-morph.resolve").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/155/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/155/argsSchema) (command "motion.timeline.checkpoint-storyboard.geometry-morph.resolve").
 
 ```text
 - args: type "object"; closed
@@ -3775,9 +3775,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/156/argsSchema](../../schemas/debug.json#/contracts/156/argsSchema) (command "motion.timeline.checkpoint-storyboard.geometry-morph.detach").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/156/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/156/argsSchema) (command "motion.timeline.checkpoint-storyboard.geometry-morph.detach").
 
 ```text
 - args: type "object"; closed
@@ -3802,9 +3802,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/157/argsSchema](../../schemas/debug.json#/contracts/157/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.resolve").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/157/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/157/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.resolve").
 
 ```text
 - args: type "object"; closed
@@ -3829,9 +3829,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/158/argsSchema](../../schemas/debug.json#/contracts/158/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.detach").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/158/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/158/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.detach").
 
 ```text
 - args: type "object"; closed
@@ -3857,9 +3857,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/159/argsSchema](../../schemas/debug.json#/contracts/159/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.preview").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/159/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/159/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.preview").
 
 ```text
 - args: type "object"; closed
@@ -3886,9 +3886,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/160/argsSchema](../../schemas/debug.json#/contracts/160/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.review.bind").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/160/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/160/argsSchema) (command "motion.timeline.checkpoint-storyboard.retained-trace.review.bind").
 
 ```text
 - args: type "object"; closed
@@ -3917,9 +3917,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/161/argsSchema](../../schemas/debug.json#/contracts/161/argsSchema) (command "motion.timeline.checkpoint-storyboard.preview").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/161/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/161/argsSchema) (command "motion.timeline.checkpoint-storyboard.preview").
 
 ```text
 - args: type "object"; closed
@@ -3954,9 +3954,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/162/argsSchema](../../schemas/debug.json#/contracts/162/argsSchema) (command "motion.timeline.checkpoint-storyboard.creative-review.bind").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/162/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/162/argsSchema) (command "motion.timeline.checkpoint-storyboard.creative-review.bind").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.checkpoint-storyboard.preview-quality.review`
@@ -3975,9 +3975,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/163/argsSchema](../../schemas/debug.json#/contracts/163/argsSchema) (command "motion.timeline.checkpoint-storyboard.preview-quality.review").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/163/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/163/argsSchema) (command "motion.timeline.checkpoint-storyboard.preview-quality.review").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.relations.inspect`
@@ -4010,9 +4010,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/165/argsSchema](../../schemas/debug.json#/contracts/165/argsSchema) (command "motion.timeline.relations.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/165/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/165/argsSchema) (command "motion.timeline.relations.upsert").
 
 ```text
 - args: type "object"; closed
@@ -4146,9 +4146,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/171/argsSchema](../../schemas/debug.json#/contracts/171/argsSchema) (command "motion.timeline.relation-actions.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/171/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/171/argsSchema) (command "motion.timeline.relation-actions.upsert").
 
 ```text
 - args: type "object"; closed
@@ -4207,9 +4207,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/173/argsSchema](../../schemas/debug.json#/contracts/173/argsSchema) (command "motion.timeline.relation-actions.apply").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/173/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/173/argsSchema) (command "motion.timeline.relation-actions.apply").
 
 ```text
 - args: type "object"; closed
@@ -4250,9 +4250,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/175/argsSchema](../../schemas/debug.json#/contracts/175/argsSchema) (command "motion.timeline.scene3d-animation.track.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/175/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/175/argsSchema) (command "motion.timeline.scene3d-animation.track.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.scene3d-animation.track.remove`
@@ -4288,9 +4288,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/177/argsSchema](../../schemas/debug.json#/contracts/177/argsSchema) (command "motion.timeline.scene3d-animation.keyframe.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/177/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/177/argsSchema) (command "motion.timeline.scene3d-animation.keyframe.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.scene3d-animation.keyframe.delete`
@@ -4355,9 +4355,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/181/argsSchema](../../schemas/debug.json#/contracts/181/argsSchema) (command "motion.timeline.layout-gap-animation.track.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/181/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/181/argsSchema) (command "motion.timeline.layout-gap-animation.track.upsert").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.layout-gap-animation.track.remove`
@@ -4393,9 +4393,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/183/argsSchema](../../schemas/debug.json#/contracts/183/argsSchema) (command "motion.timeline.layout-gap-animation.keyframe.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/183/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/183/argsSchema) (command "motion.timeline.layout-gap-animation.keyframe.upsert").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.layout-gap-animation.keyframe.delete`
@@ -4460,9 +4460,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/187/argsSchema](../../schemas/debug.json#/contracts/187/argsSchema) (command "motion.timeline.behaviors.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/187/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/187/argsSchema) (command "motion.timeline.behaviors.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.behaviors.remove`
@@ -4512,9 +4512,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/190/argsSchema](../../schemas/debug.json#/contracts/190/argsSchema) (command "motion.timeline.layer.text-runs.replace").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/190/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/190/argsSchema) (command "motion.timeline.layer.text-runs.replace").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.layer.text-runs.remove`
@@ -4645,9 +4645,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Descriptive only — not executable and not a request validator.** Production normalization, aliases, defaults, and branch semantics remain authoritative only at the canonical pointer.
+**Descriptive only — not executable and not a request validator.** See the schema for production validation.
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/197/argsSchema](../../schemas/debug.json#/contracts/197/argsSchema) (command "motion.timeline.group.wrap").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/197/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/197/argsSchema) (command "motion.timeline.group.wrap").
 
 ```text
 - args: type "object"; closed
@@ -4778,9 +4778,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/204/argsSchema](../../schemas/debug.json#/contracts/204/argsSchema) (command "motion.timeline.layout.inspect").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/204/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/204/argsSchema) (command "motion.timeline.layout.inspect").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.layout.compile`
@@ -4800,9 +4800,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/205/argsSchema](../../schemas/debug.json#/contracts/205/argsSchema) (command "motion.timeline.layout.compile").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/205/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/205/argsSchema) (command "motion.timeline.layout.compile").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.layout.apply`
@@ -4824,9 +4824,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/206/argsSchema](../../schemas/debug.json#/contracts/206/argsSchema) (command "motion.timeline.layout.apply").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/206/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/206/argsSchema) (command "motion.timeline.layout.apply").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.layout.remove`
@@ -4846,9 +4846,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/207/argsSchema](../../schemas/debug.json#/contracts/207/argsSchema) (command "motion.timeline.layout.remove").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/207/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/207/argsSchema) (command "motion.timeline.layout.remove").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.adjustment.fixed.inspect`
@@ -4881,9 +4881,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/209/argsSchema](../../schemas/debug.json#/contracts/209/argsSchema) (command "motion.timeline.adjustment.fixed.set").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/209/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/209/argsSchema) (command "motion.timeline.adjustment.fixed.set").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.adjustment.fixed.remove`
@@ -4933,9 +4933,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/212/argsSchema](../../schemas/debug.json#/contracts/212/argsSchema) (command "motion.timeline.gradient.color-keyframes.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/212/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/212/argsSchema) (command "motion.timeline.gradient.color-keyframes.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.gradient.color-keyframes.delete`
@@ -5024,9 +5024,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/217/argsSchema](../../schemas/debug.json#/contracts/217/argsSchema) (command "motion.timeline.points.point.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/217/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/217/argsSchema) (command "motion.timeline.points.point.upsert").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.points.point.move`
@@ -5115,9 +5115,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/222/argsSchema](../../schemas/debug.json#/contracts/222/argsSchema) (command "motion.timeline.particles.field.source.insert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/222/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/222/argsSchema) (command "motion.timeline.particles.field.source.insert").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.field.source.replace`
@@ -5140,9 +5140,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/223/argsSchema](../../schemas/debug.json#/contracts/223/argsSchema) (command "motion.timeline.particles.field.source.replace").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/223/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/223/argsSchema) (command "motion.timeline.particles.field.source.replace").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.field.source.move`
@@ -5200,9 +5200,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/226/argsSchema](../../schemas/debug.json#/contracts/226/argsSchema) (command "motion.timeline.particles.emitter.origin.insert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/226/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/226/argsSchema) (command "motion.timeline.particles.emitter.origin.insert").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.emitter.origin.replace`
@@ -5225,9 +5225,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/227/argsSchema](../../schemas/debug.json#/contracts/227/argsSchema) (command "motion.timeline.particles.emitter.origin.replace").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/227/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/227/argsSchema) (command "motion.timeline.particles.emitter.origin.replace").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.emitter.origin.move`
@@ -5302,9 +5302,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/231/argsSchema](../../schemas/debug.json#/contracts/231/argsSchema) (command "motion.timeline.particles.emitter.trail.add").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/231/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/231/argsSchema) (command "motion.timeline.particles.emitter.trail.add").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.emitter.trail.replace`
@@ -5326,9 +5326,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/232/argsSchema](../../schemas/debug.json#/contracts/232/argsSchema) (command "motion.timeline.particles.emitter.trail.replace").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/232/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/232/argsSchema) (command "motion.timeline.particles.emitter.trail.replace").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.emitter.trail.remove`
@@ -5366,9 +5366,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/234/argsSchema](../../schemas/debug.json#/contracts/234/argsSchema) (command "motion.timeline.particles.emitter.shading.add").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/234/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/234/argsSchema) (command "motion.timeline.particles.emitter.shading.add").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.emitter.shading.replace`
@@ -5390,9 +5390,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/235/argsSchema](../../schemas/debug.json#/contracts/235/argsSchema) (command "motion.timeline.particles.emitter.shading.replace").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/235/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/235/argsSchema) (command "motion.timeline.particles.emitter.shading.replace").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.particles.emitter.shading.remove`
@@ -5443,9 +5443,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/238/argsSchema](../../schemas/debug.json#/contracts/238/argsSchema) (command "motion.timeline.shape.geometry.replace").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/238/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/238/argsSchema) (command "motion.timeline.shape.geometry.replace").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.shape.geometry.point.update`
@@ -5468,9 +5468,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/239/argsSchema](../../schemas/debug.json#/contracts/239/argsSchema) (command "motion.timeline.shape.geometry.point.update").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/239/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/239/argsSchema) (command "motion.timeline.shape.geometry.point.update").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.shape.geometry.point.insert`
@@ -5493,9 +5493,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/240/argsSchema](../../schemas/debug.json#/contracts/240/argsSchema) (command "motion.timeline.shape.geometry.point.insert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/240/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/240/argsSchema) (command "motion.timeline.shape.geometry.point.insert").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.shape.geometry.point.move`
@@ -5557,9 +5557,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/243/argsSchema](../../schemas/debug.json#/contracts/243/argsSchema) (command "motion.timeline.shape.geometry.arc.update").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/243/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/243/argsSchema) (command "motion.timeline.shape.geometry.arc.update").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.shape.geometry.path.replace`
@@ -5615,9 +5615,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/246/argsSchema](../../schemas/debug.json#/contracts/246/argsSchema) (command "motion.timeline.shape.geometry.dash.set").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/246/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/246/argsSchema) (command "motion.timeline.shape.geometry.dash.set").
 Reason: "document_budget_cap".
 
 ### `motion.timeline.shape.geometry.dash.remove`
@@ -5667,9 +5667,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/249/argsSchema](../../schemas/debug.json#/contracts/249/argsSchema) (command "motion.timeline.shape.geometry-keyframes.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/249/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/249/argsSchema) (command "motion.timeline.shape.geometry-keyframes.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.shape.geometry-keyframes.delete`
@@ -6014,9 +6014,9 @@ Any other argument is **rejected**: the call fails with `invalid_args` and the c
 
 #### Nested contract shape summary
 
-**Not executable — authoritative source required.** A bounded descriptive summary was not emitted.
+**See canonical schema**
 
-Canonical JSON Pointer: [schemas/debug.json#/contracts/267/argsSchema](../../schemas/debug.json#/contracts/267/argsSchema) (command "motion.timeline.transition.upsert").
+Canonical JSON Pointer: [schemas/debug.json#/contracts/267/argsSchema](https://raw.githubusercontent.com/martinsbrezauckis/shellx-motion/refs/heads/main/schemas/debug.json#/contracts/267/argsSchema) (command "motion.timeline.transition.upsert").
 Reason: "invalid_pattern".
 
 ### `motion.timeline.transition.delete`

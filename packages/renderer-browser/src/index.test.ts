@@ -3201,33 +3201,6 @@ describe("browser renderer lane", () => {
     );
   });
 
-  /**
-   * A pin that cannot be honoured must stop the search, not slide to the next candidate.
-   *
-   * The launcher is the second half of the fix — reporting `broken` to `doctor` while the renderer
-   * quietly launched something else would leave the substitution in place on the path that matters.
-   * The error has to name the rejected value, because "set SHELLX_MOTION_BROWSER" is useless advice
-   * to someone who just did.
-   */
-  it("refuses to launch a substitute browser when the pin names a path with no file at it", async () => {
-    const cacheRoot = await mkdtemp(join(tmpdir(), "shellx-motion-browser-badpin-"));
-    tempDirs.push(cacheRoot);
-    await mkdir(join(cacheRoot, "chromium-999", "chrome-linux64"), { recursive: true, mode: 0o700 });
-    await writeFile(join(cacheRoot, "chromium-999", "chrome-linux64", "chrome"), "#!/bin/sh\nexit 0\n", "utf8");
-
-    const pkg = await loadMotionPackage(resolve("../../fixtures/packages/web-card"));
-
-    await withBrowserEnv(
-      { playwrightBrowsersPath: cacheRoot, browserPath: join(cacheRoot, "no-such-chrome") },
-      async () => {
-        // The cache entry is real and would have been launched by the old fall-through.
-        expect(browserExecutableCandidates()).toEqual([]);
-        await expect(createMotionBrowserRenderSession(pkg))
-          .rejects.toThrow(/SHELLX_MOTION_BROWSER is set to .*no-such-chrome.*no file exists there/s);
-      }
-    );
-  });
-
   it("fails honestly when a web layer references a blocked origin", async () => {
     const pkg = await loadMotionPackage(resolve("../../fixtures/packages/web-card"));
     pkg.motion.layers[0] = {

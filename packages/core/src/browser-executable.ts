@@ -62,7 +62,7 @@
  * `probeMotionTool`.
  */
 import { statSync } from "node:fs";
-import { isAbsolute } from "node:path";
+import { isAbsolute, posix, win32 } from "node:path";
 import { scanPlaywrightBrowserCache, type MotionBrowserCacheRefusal } from "./playwright-browser-cache";
 import type { MotionToolSource } from "./receipts";
 
@@ -121,6 +121,32 @@ type BrowserOverride =
   | { kind: "unusable"; value: string; problem: string };
 
 /**
+ * How a pin is anchored.
+ *
+ * `anchored` names one place regardless of the current drive or directory. `driveless` is rooted
+ * but has no drive: on Windows `/opt/google/chrome/chrome` is not a POSIX path but a name RE-ROOTED
+ * at the current drive, `C:\opt\google\chrome\chrome`, and a standard account may create folders
+ * at a drive root, so another local user could plant the program Motion then runs as you (the same
+ * route the per-platform system list closes). `relative` depends on the current directory or PATH.
+ *
+ * On Windows only a drive path (`X:\...`, `X:/...`) or a UNC share path (`\\server\share\...`, which
+ * also covers the `\\?\` extended forms) is anchored. `platform` is a parameter so the judgement is
+ * decided by the platform Motion runs on, never by which `node:path` flavour a test host loaded.
+ */
+type PinAnchor = "anchored" | "driveless" | "relative";
+
+const WINDOWS_DRIVE_PATH = /^[A-Za-z]:[\\/]/;
+const WINDOWS_UNC_SHARE_PATH = /^[\\/]{2}[^\\/]+[\\/]+[^\\/]+/;
+
+function classifyBrowserPin(value: string, platform: NodeJS.Platform): PinAnchor {
+  if (platform !== "win32") return posix.isAbsolute(value) ? "anchored" : "relative";
+  if (WINDOWS_DRIVE_PATH.test(value) || WINDOWS_UNC_SHARE_PATH.test(value)) return "anchored";
+  // Rooted without a drive (`/opt/...`, `\chrome.exe`, a UNC prefix with no share), or relative
+  // (`chrome.exe`, `.\chrome.exe`, and the drive-relative `C:chrome.exe`).
+  return win32.isAbsolute(value) ? "driveless" : "relative";
+}
+
+/**
  * Read and judge the `SHELLX_MOTION_BROWSER` pin.
  *
  * A pin that cannot be used FAILS CLOSED. Falling through to the cache scan meant a one-character
@@ -132,7 +158,7 @@ type BrowserOverride =
  * Trimming happens HERE, once. Two readers that trimmed differently is why a whitespace-padded
  * value could never match the resolved executable and quietly degraded to `source: "path"`.
  */
-function readBrowserOverride(): BrowserOverride {
+function readBrowserOverride(platform: NodeJS.Platform = process.platform): BrowserOverride {
   const value = process.env[MOTION_BROWSER_OVERRIDE_ENV_VAR]?.trim();
   if (!value) return { kind: "unset" };
   // A relative value is resolved against the CWD by `existsSync` and against PATH by `spawn`
@@ -140,13 +166,27 @@ function readBrowserOverride(): BrowserOverride {
   // names — and `./chrome` would run a binary out of whatever directory Motion happened to start
   // in. Refused rather than normalised: guessing which of the two the operator meant IS the
   // ambiguity, so picking one is not a resolution of it.
-  if (!isAbsolute(value)) {
+  const anchor = classifyBrowserPin(value, platform);
+  if (anchor === "relative") {
     return {
       kind: "unusable",
       value,
       problem: `${MOTION_BROWSER_OVERRIDE_ENV_VAR} is set to ${JSON.stringify(value)}, which is not an absolute path.`
         + " Motion will not guess whether that means a file in the current directory or a name on PATH, and it"
         + " will not fall back to another browser while a pin is set. Set it to an absolute path, or unset it."
+    };
+  }
+  // The same fail-closed refusal, for the other half of "absolute": see PinAnchor.
+  if (anchor === "driveless") {
+    return {
+      kind: "unusable",
+      value,
+      problem: `${MOTION_BROWSER_OVERRIDE_ENV_VAR} is set to ${JSON.stringify(value)}, which has no drive letter.`
+        + " On Windows Motion would resolve it against the current drive, in a folder other local accounts may be"
+        + " able to create, and run whatever it finds there. It will not do that, and it will not fall back to"
+        + " another browser while a pin is set. Set it to a drive path such as"
+        + " C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe or a UNC path"
+        + " (\\\\server\\share\\...), or unset it."
     };
   }
   if (!isUsableExecutable(value)) {

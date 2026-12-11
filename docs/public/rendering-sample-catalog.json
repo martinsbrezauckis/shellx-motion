@@ -1446,7 +1446,7 @@
       "title": "Checkpoint storyboard",
       "debugCommandIds": ["motion.timeline.checkpoint-storyboard.create", "motion.timeline.checkpoint-storyboard.inspect", "motion.timeline.checkpoint-storyboard.preview"],
       "sourcePaths": ["schemas/debug.json", "skill/shellx-motion/references/checkpoint-storyboard.md"],
-      "sourceBoundary": "Host-sealed checkpoint record lifecycle only; it is not a Motion package sample or a catalog delivery route. See the [checkpoint storyboard authoring guide](../../skill/shellx-motion/references/checkpoint-storyboard.md).",
+      "sourceBoundary": "Host-sealed checkpoint record lifecycle only; it is not a Motion package sample or a catalog delivery route. See the [checkpoint storyboard authoring guide](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/checkpoint-storyboard.md).",
       "refusalBoundary": "No CLI, local SDK, or Action route; create/inspect/preview do not by themselves create a package, final render, or delivery proof."
     },
     {
@@ -1454,7 +1454,7 @@
       "title": "Timeline relations",
       "debugCommandIds": ["motion.timeline.relations.inspect", "motion.timeline.relations.upsert", "motion.timeline.relations.bake"],
       "sourcePaths": ["skill/shellx-motion/references/timeline-relations.md"],
-      "sourceBoundary": "Persisted Core/Debug copy-on-write relation bindings. See the [timeline relations authoring guide](../../skill/shellx-motion/references/timeline-relations.md).",
+      "sourceBoundary": "Persisted Core/Debug copy-on-write relation bindings. See the [timeline relations authoring guide](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/timeline-relations.md).",
       "refusalBoundary": "No CLI, local SDK, or Action route; persisted relation stores report relation_store_refused and do not establish preview, renderer, artifact, Cut, or delivery evidence."
     },
     {
@@ -1462,7 +1462,7 @@
       "title": "Timeline relation-actions",
       "debugCommandIds": ["motion.timeline.relation-actions.inspect", "motion.timeline.relation-actions.upsert", "motion.timeline.relation-actions.apply"],
       "sourcePaths": ["skill/shellx-motion/references/timeline-relation-actions.md"],
-      "sourceBoundary": "Persisted Core/Debug copy-on-write relation-action definitions and exact-base materialization. See the [timeline relation-actions authoring guide](../../skill/shellx-motion/references/timeline-relation-actions.md).",
+      "sourceBoundary": "Persisted Core/Debug copy-on-write relation-action definitions and exact-base materialization. See the [timeline relation-actions authoring guide](https://github.com/martinsbrezauckis/shellx-motion/blob/main/skill/shellx-motion/references/timeline-relation-actions.md).",
       "refusalBoundary": "No CLI, local SDK, or Action route; the authoring receipt/result is not a preview, renderer, artifact, Cut, or delivery qualification."
     },
     {
@@ -1511,5 +1511,5 @@
     "state": "ready",
     "blockers": []
   },
-  "fingerprint": "96765d18dab3b6a9ec73c0d9389d2f7b27ca43bf09bfe3d1e2334aab8ffb7889"
+  "fingerprint": "8f2689d71bfd8d0f831b5a2d5483f0806d101dde6609e1a1ae81eee52dc1ad24"
 }

@@ -156,7 +156,6 @@ jobs:
         # withheld sources must never become a public CI dependency.
         run: pnpm test
 
-      # Proves the packed artifact is installable and its bin actually runs — the failure mode a
-      # workspace-only test cannot see, because in-workspace exports point at TypeScript sources.
-      - name: Verify install
+      # Check reachability from installed entry points before packing and testing the real tarballs.
+      - name: Verify source reachability and install
         run: pnpm run build:verify

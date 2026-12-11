@@ -56,3 +56,18 @@ test("CI contract refuses a stale CodeQL SHA in either action", () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("CI contract refuses hosted install verification without the source reachability preflight", () => {
+  const { root, contract } = fixture();
+  try {
+    const manifestPath = join(root, "package.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    manifest.scripts["build:verify"] = "node scripts/public/verify-install.mjs";
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+
+    expect(() => execFileSync(process.execPath, [contract], { stdio: "pipe" }))
+      .toThrow(/build:verify must run source reachability before install verification/u);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

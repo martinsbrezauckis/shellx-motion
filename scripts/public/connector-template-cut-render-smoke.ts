@@ -9,7 +9,7 @@
  * receipts are accepted only alongside a named advisory.
  */
 import assert from "node:assert/strict";
-import { cp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../packages/cli/src/main";
@@ -20,22 +20,18 @@ import {
   MOTION_DENSITY_ADVISORY,
   readDeliveredMedia
 } from "./render-smoke-status";
-import { assertPrivateRepoScratchPath, preparePrivateRepoScratch } from "./repo-scratch.mjs";
+import { assertPrivateRepoScratchPath, createPrivateRepoScratchRun } from "./repo-scratch.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../..");
 const sourceFixtureRoot = join(repoRoot, "fixtures/packages/editable-lower-third");
-const scratchRoot = await preparePrivateRepoScratch(repoRoot);
-const outDir = join(scratchRoot, "connectors", "template-cut-render-smoke");
-const packageRoot = join(scratchRoot, "sources", "template-cut-render-smoke");
-const qualityScratchRoot = join(scratchRoot, "quality", "template-cut-render-smoke");
+const runRoot = await createPrivateRepoScratchRun(repoRoot, "template-cut-render-smoke");
+const outDir = join(runRoot, "connector");
+const packageRoot = join(runRoot, "source-package");
+const qualityScratchRoot = join(runRoot, "quality");
 
-await assertPrivateRepoScratchPath(repoRoot, outDir);
-await assertPrivateRepoScratchPath(repoRoot, packageRoot);
-await assertPrivateRepoScratchPath(repoRoot, qualityScratchRoot);
-await rm(outDir, { recursive: true, force: true });
-await rm(packageRoot, { recursive: true, force: true });
-await rm(qualityScratchRoot, { recursive: true, force: true });
+// Precreate the package directory so cp keeps the private mode even when the fixture is 0755.
+await mkdir(packageRoot, { mode: 0o700 });
 await cp(sourceFixtureRoot, packageRoot, { recursive: true });
 await shortenTemplatePackage(packageRoot);
 
@@ -56,6 +52,7 @@ const result = await runCli([
 ]);
 
 assert(result.ok, `Template-to-Cut rendered-media smoke failed: ${JSON.stringify(result, null, 2)}`);
+await assertPrivateRepoScratchPath(repoRoot, outDir);
 assert.equal(Number((await stat(outDir)).mode) & 0o777, 0o700, "Template-to-Cut P2A delivery must publish a private 0700 root under umask 0002");
 
 const template = readObject(result.template, "result.template");
@@ -144,6 +141,7 @@ assert(quality.ok, `Template-to-Cut rendered quality gate failed: ${JSON.stringi
 console.log(JSON.stringify({
   ok: true,
   command: "connector.template-cut-render-smoke",
+  runRoot,
   packageRoot,
   packageDir,
   cutPlanPath,

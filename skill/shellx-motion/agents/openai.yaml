@@ -1,9 +1,8 @@
 # Display metadata for hosts that surface this skill in a picker.
 #
 # This file intentionally carries no MCP server block. Motion's connection details are not static:
-# the bridge resolves the live loopback port and the per-user access key at call time, so a checked-in
-# config would either be wrong or would embed a key, and embedding the key is the one thing this
-# project asks you not to do with it.
+# the bridge reads the live loopback port and per-start bridge credential from the private discovery
+# record at call time. Configure the bridge command without a credential.
 #
 # To wire an agent up, see docs/public/connections.md — the Connections page for a desktop flow, or
 # the "Headless setup (no browser)" section for a server, container, or agent-only machine. Both end

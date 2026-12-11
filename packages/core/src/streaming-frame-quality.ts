@@ -20,6 +20,9 @@ import {
 } from "./png-rgba-decode";
 import { inspectRgba } from "./png-quality-stats";
 import { hashBuffer } from "./receipts";
+import { streamingFrameTimestampMs } from "./frame-sampling";
+
+export { streamingFrameTimestampMs } from "./frame-sampling";
 
 /** A fixed ceiling prevents a caller-controlled unique-frame policy from becoming retained state. */
 export const MAX_STREAMING_UNIQUE_FRAME_HASHES = 64;
@@ -256,10 +259,4 @@ function admittedRgbaFrame(frame: Extract<StreamingFrameQualityInput, { format: 
     throw new Error("Raw streamed RGBA must be tightly packed straight-alpha sRGB matching its declared dimensions.");
   }
   return { width: frame.width, height: frame.height, rgba: frame.rgba };
-}
-
-/** The final-render timeline authority: round frame clock positions and clamp to the last millisecond. */
-export function streamingFrameTimestampMs(frameIndex: number, fps: number, durationMs: number): number {
-  const atMs = Math.round((frameIndex * 1000) / fps);
-  return Math.max(0, Math.min(atMs, Math.max(0, durationMs - 1)));
 }

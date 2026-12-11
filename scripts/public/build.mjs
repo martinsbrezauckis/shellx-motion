@@ -28,15 +28,16 @@
  *   1. Parse the package's own `tsconfig.json`, drop every non-shipping module from the emit set
  *      (tests, fixtures, test-support helpers, and explicitly unadopted implementation — see
  *      `scripts/public/source-modules.mjs` for the convention that defines "non-shipping").
- *   2. Emit `dist/` with `ts.createProgram`, resolving `@shellx-motion/*` imports to the
+ *   2. Stage the emit with `ts.createProgram`, resolving `@shellx-motion/*` imports to the
  *      already-built `dist/*.d.ts` of the dependency (via generated `paths`), so each package
  *      is typechecked against exactly the declarations it will ship.
  *   3. Repair relative specifiers in the emitted `.js` and `.d.ts`: `./x` -> `./x.js`,
  *      `./dir` -> `./dir/index.js`. Resolution is checked against files that actually exist
- *      in `dist/`; an unresolvable specifier fails the build.
+ *      in the staged output; an unresolvable specifier fails the build.
  *   4. For packages with a `bin`, normalise the shebang to `#!/usr/bin/env node` and mark the
  *      file executable. (`debug-server/src/cli.ts` carries a `#!/usr/bin/env tsx` shebang that
  *      is correct for source and wrong for built output.)
+ *   5. Replace the package's `dist/` after the staged files, runtime assets and bins are ready.
  *
  * DEPENDENCIES: `typescript` (already a root devDependency). Nothing else — no bundler.
  *
@@ -46,20 +47,20 @@
  * USAGE
  *   node scripts/public/build.mjs                  # build every package, topological order
  *   node scripts/public/build.mjs --package NAME   # build one package (dependencies must be built)
- *   node scripts/public/build.mjs --clean          # remove every packages/<pkg>/dist first
+ *   node scripts/public/build.mjs --clean          # compatibility flag; every build replaces selected output
  */
-import { chmodSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { collectModuleSpecifiers, isNonShippingSource } from "./source-modules.mjs";
-import { assertSourceInventory, copyClosedFiles, sourceInventory } from "./packed-source-inventory.mjs";
+import { isNonShippingSource } from "./source-modules.mjs";
+import { assertSourceInventory } from "./packed-source-inventory.mjs";
+import { assertExecutableRuntimeAsset, stagePackageOutput } from "./build-package-output.mjs";
+
+export { assertExecutableRuntimeAsset };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PACKAGES_DIR = join(ROOT, "packages");
-
-/** Relative specifier suffixes that already resolve under Node ESM and must be left alone. */
-const RESOLVED_EXTENSIONS = [".js", ".mjs", ".cjs", ".json", ".node", ".css", ".wasm"];
 
 /**
  * Read every workspace package that has a manifest.
@@ -141,13 +142,14 @@ function buildPathsMap(packages) {
 }
 
 /**
- * Emit one package to `<dir>/dist`.
+ * Emit one package using its final `<dir>/dist` paths for source map generation.
  *
  * @param {{name: string, dir: string, manifest: any}} pkg
  * @param {Record<string, string[]>} paths generated `@shellx-motion/*` -> built `.d.ts` map
+ * @param {ts.WriteFileCallback} writeStagedFile redirects writes into the staging directory
  * @returns {ts.Diagnostic[]} empty when the emit was clean
  */
-function emitPackage(pkg, paths) {
+function emitPackage(pkg, paths, writeStagedFile) {
   const configPath = join(pkg.dir, "tsconfig.json");
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
   if (configFile.error) return [configFile.error];
@@ -188,126 +190,8 @@ function emitPackage(pkg, paths) {
   const rootNames = parsed.fileNames.filter((file) => !isNonShippingSource(relative(pkg.dir, file)));
 
   const program = ts.createProgram({ rootNames, options: parsed.options });
-  const emitResult = program.emit();
+  const emitResult = program.emit(undefined, writeStagedFile);
   return [...ts.getPreEmitDiagnostics(program), ...emitResult.diagnostics];
-}
-
-/**
- * Recursively list files under `dir` matching one of `suffixes`.
- *
- * @param {string} dir
- * @param {string[]} suffixes
- * @returns {string[]} absolute paths
- */
-function listFiles(dir, suffixes) {
-  if (!existsSync(dir)) return [];
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...listFiles(full, suffixes));
-    else if (suffixes.some((suffix) => entry.name.endsWith(suffix))) out.push(full);
-  }
-  return out;
-}
-
-/**
- * Rewrite extensionless relative specifiers in a package's emitted output so Node's ESM
- * resolver can follow them.
- *
- * Resolution is checked against the emitted `dist/` tree itself — the same files Node will
- * see — rather than being inferred from the source layout. A `.d.ts` is repaired against its
- * sibling `.js` (they are emitted as a pair), which is also what a `NodeNext` consumer of the
- * declarations needs: `./x.js` resolves to `./x.d.ts`.
- *
- * @param {string} distDir
- * @returns {{files: number, rewrites: number, unresolved: string[]}}
- */
-function repairSpecifiers(distDir) {
-  const files = listFiles(distDir, [".js", ".d.ts"]);
-  const unresolved = [];
-  let rewrites = 0;
-
-  for (const file of files) {
-    const original = readFileSync(file, "utf8");
-    const isDeclaration = file.endsWith(".d.ts");
-    const sourceFile = ts.createSourceFile(
-      file,
-      original,
-      ts.ScriptTarget.ESNext,
-      /* setParentNodes */ true,
-      isDeclaration ? ts.ScriptKind.TS : ts.ScriptKind.JS
-    );
-
-    const edits = [];
-    for (const literal of collectModuleSpecifiers(sourceFile)) {
-      const specifier = literal.text;
-      if (!specifier.startsWith(".")) continue;
-      if (RESOLVED_EXTENSIONS.some((ext) => specifier.endsWith(ext))) continue;
-
-      const target = resolve(dirname(file), specifier);
-      let replacement = null;
-      if (existsSync(`${target}.js`)) replacement = `${specifier}.js`;
-      else if (existsSync(join(target, "index.js"))) replacement = `${specifier}/index.js`;
-
-      if (replacement === null) {
-        unresolved.push(`${relative(ROOT, file)}: ${specifier}`);
-        continue;
-      }
-      // Splice inside the quotes, so the original quote style survives untouched.
-      edits.push({ start: literal.getStart(sourceFile) + 1, end: literal.getEnd() - 1, replacement });
-    }
-
-    if (edits.length === 0) continue;
-    let text = original;
-    for (const edit of edits.sort((a, b) => b.start - a.start)) {
-      text = text.slice(0, edit.start) + edit.replacement + text.slice(edit.end);
-    }
-    writeFileSync(file, text);
-    rewrites += edits.length;
-  }
-
-  return { files: files.length, rewrites, unresolved };
-}
-
-/**
- * Make a built `bin` entry directly executable.
- *
- * Two things are needed and neither can come from `tsc`: a Node shebang (source either has
- * none, or has `#!/usr/bin/env tsx` which is right for source and wrong for `dist`), and the
- * executable bit. When a shebang has to be prepended, the file gains a line, so the paired
- * sourcemap gets one leading `;` group to shift every mapping down by one line and stay honest.
- *
- * @param {string} file absolute path to an emitted bin entry
- */
-function prepareBinEntry(file) {
-  const text = readFileSync(file, "utf8");
-  if (text.startsWith("#!")) {
-    const newlineIndex = text.indexOf("\n");
-    writeFileSync(file, `#!/usr/bin/env node${text.slice(newlineIndex === -1 ? text.length : newlineIndex)}`);
-  } else {
-    writeFileSync(file, `#!/usr/bin/env node\n${text}`);
-    const mapFile = `${file}.map`;
-    if (existsSync(mapFile)) {
-      const map = JSON.parse(readFileSync(mapFile, "utf8"));
-      map.mappings = `;${map.mappings}`;
-      writeFileSync(mapFile, JSON.stringify(map));
-    }
-  }
-  chmodSync(file, 0o755);
-}
-
-/**
- * Copy runtime assets that must exist inside an installed package. The Workbench docs remain
- * single-sourced in docs/public; the build mirrors them into dist so an installed debug-server
- * never reaches outside its package looking for the repository tree.
- */
-function copyPackageRuntimeAssets(pkg, distDir) {
-  if (pkg.name !== "@shellx-motion/debug-server") return;
-  const target = join(distDir, "docs", "public");
-  const { docs, problems } = sourceInventory(pkg);
-  if (problems.length) throw new Error(`build: source inventory failed:\n${problems.join("\n")}`);
-  rmSync(target, { recursive: true, force: true });
-  copyClosedFiles(ROOT, distDir, ["docs/public"], docs);
 }
 
 /**
@@ -324,37 +208,19 @@ function assertExecutableRuntimeAssets(pkg) {
   for (const name of launchers) assertExecutableRuntimeAsset(pkg, join(pkg.dir, "bin", name));
 }
 
-/**
- * Assert that a repository-owned runtime launcher is present as a regular source file.
- *
- * Windows ships the `.mjs` shim as source but cannot express a meaningful POSIX executable bit.
- * POSIX hosts execute the shim directly, so their source mode remains an integrity requirement.
- *
- * @param {{name: string}} pkg
- * @param {string} launcher
- * @param {NodeJS.Platform} platform
- */
-export function assertExecutableRuntimeAsset(pkg, launcher, platform = process.platform) {
-  if (!existsSync(launcher)) throw new Error(`build: ${pkg.name} runtime launcher is missing: ${relative(ROOT, launcher)}`);
-  const facts = statSync(launcher);
-  const missingPosixExecutableBit = platform !== "win32" && (facts.mode & 0o111) === 0;
-  if (!facts.isFile() || missingPosixExecutableBit) {
-    throw new Error(`build: ${pkg.name} runtime launcher must be a source executable: ${relative(ROOT, launcher)}`);
-  }
-}
-
 function main() {
   const args = process.argv.slice(2);
-  const only = args.includes("--package") ? args[args.indexOf("--package") + 1] : null;
-  const clean = args.includes("--clean");
+  const packageFlag = args.indexOf("--package");
+  const only = packageFlag === -1 ? null : args[packageFlag + 1];
+  if (packageFlag !== -1 && (!only || only.startsWith("--"))) {
+    console.error("build: --package requires a name");
+    process.exitCode = 1;
+    return;
+  }
 
   const packages = discoverPackages();
   const ordered = topologicalOrder(packages);
   const paths = buildPathsMap(packages);
-
-  if (clean) {
-    for (const pkg of ordered) rmSync(join(pkg.dir, "dist"), { recursive: true, force: true });
-  }
 
   const selected = only ? ordered.filter((pkg) => pkg.name === only) : ordered;
   if (only && selected.length === 0) {
@@ -368,8 +234,9 @@ function main() {
   for (const pkg of selected) {
     const packageStarted = Date.now();
     assertExecutableRuntimeAssets(pkg);
-    const diagnostics = emitPackage(pkg, paths);
-    if (diagnostics.length > 0) {
+    const repair = stagePackageOutput(pkg, (writeStagedFile) => {
+      const diagnostics = emitPackage(pkg, paths, writeStagedFile);
+      if (diagnostics.length === 0) return true;
       console.error(
         ts.formatDiagnosticsWithColorAndContext(diagnostics, {
           getCanonicalFileName: (f) => f,
@@ -378,25 +245,11 @@ function main() {
         })
       );
       console.error(`build: ${pkg.name} FAILED (${diagnostics.length} diagnostic(s))`);
-      process.exit(1);
-    }
-
-    const distDir = join(pkg.dir, "dist");
-    copyPackageRuntimeAssets(pkg, distDir);
-    const repair = repairSpecifiers(distDir);
-    if (repair.unresolved.length > 0) {
-      console.error(`build: ${pkg.name} has unresolvable relative imports in its output:`);
-      for (const entry of repair.unresolved) console.error(`  ${entry}`);
-      process.exit(1);
-    }
-
-    for (const target of Object.values(pkg.manifest.bin ?? {})) {
-      const binFile = join(pkg.dir, target.replace(/^\.\//, ""));
-      if (!existsSync(binFile)) {
-        console.error(`build: ${pkg.name} bin target missing after emit: ${relative(ROOT, binFile)}`);
-        process.exit(1);
-      }
-      prepareBinEntry(binFile);
+      return false;
+    });
+    if (!repair) {
+      process.exitCode = 1;
+      return;
     }
 
     const seconds = ((Date.now() - packageStarted) / 1000).toFixed(1);

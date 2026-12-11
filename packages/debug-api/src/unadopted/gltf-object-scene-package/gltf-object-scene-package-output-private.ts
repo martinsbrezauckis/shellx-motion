@@ -1,6 +1,6 @@
 /** Output-only C7A3f verifier and detached preview-input reader. It has no package writer. */
-import { PackageEditTransactionError } from "../package-edit-transaction.js";
-import { snapshotPackageEditTree } from "../package-edit-tree-snapshot.js";
+import { PackageEditTransactionError } from "../../domains/package-edit-transaction.js";
+import { snapshotPackageEditTree } from "../../domains/package-edit-tree-snapshot.js";
 import {
   c7A3fSidecarIdentity,
   readC7A3fReceipt,

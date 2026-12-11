@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { PassThrough, Writable } from "node:stream";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PowerShellHelperRequestError,
   PowerShellHelperStartError,
@@ -112,9 +113,31 @@ describe("PowerShellLineHelper failure policy", () => {
   }, 60_000);
 
   it("gives one deadline to the write and the answer together", async () => {
-    const { helper } = makeHelper({ requestTimeoutMs: 400 });
-    await expect(helper.request("slow:5000")).rejects.toThrow(/timed out/);
-    expect(await helper.request("echo:next")).toBe("next");
+    vi.useFakeTimers();
+    try {
+      const first = timedHelperChild(250, 250);
+      const next = timedHelperChild(0, 0);
+      const spawnChild = vi.fn()
+        .mockImplementationOnce(first.spawn)
+        .mockImplementationOnce(next.spawn);
+      const { helper } = makeHelper({ requestTimeoutMs: 400, spawnChild });
+      const outcome = helper.request("first").catch((error: unknown) => error);
+      const queued = helper.request("next").catch((error: unknown) => error);
+
+      // Each phase fits 400 ms on its own. A fresh response budget would accept the reply at 500 ms.
+      await vi.advanceTimersByTimeAsync(399);
+      expect(first.kill).not.toHaveBeenCalled();
+      expect(spawnChild).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(101);
+      expect(await outcome).toBeInstanceOf(PowerShellHelperRequestError);
+      expect(await outcome).toHaveProperty("message", expect.stringMatching(/request timed out after 150 ms/));
+      expect(first.kill).toHaveBeenCalledOnce();
+      await expect(queued).resolves.toBe("next");
+      expect(helper.childrenStarted).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each(["wrongid", "garbage", "huge"])("treats a %s response as a protocol violation and destroys the child", async (payload) => {
@@ -237,3 +260,28 @@ describe("PowerShellLineHelper lifetime", () => {
     expect(processIsAlive(childPid)).toBe(false);
   }, 60_000);
 });
+
+function timedHelperChild(writeMs: number, replyMs: number) {
+  const stdout = new PassThrough();
+  const kill = vi.fn(() => {
+    stdout.destroy();
+    return true;
+  });
+  const stdin = new Writable({
+    write(chunk, _encoding, done) {
+      const [id, payload] = String(chunk).trimEnd().split("\t");
+      setTimeout(() => {
+        done();
+        setTimeout(() => { stdout.write(`${id}\tOK\t${payload}\n`); }, replyMs);
+      }, writeMs);
+    }
+  });
+  return {
+    kill,
+    spawn: () => {
+      const child = Object.assign(new ChildProcess(), { stdin, stdout, stderr: new PassThrough(), kill });
+      queueMicrotask(() => { stdout.write("0\tREADY\tt1\n"); });
+      return child;
+    }
+  };
+}

@@ -7,10 +7,10 @@ import { canonicalJsonSha256 } from "./canonical-json";
 import { MotionJobCoordinator } from "./job-coordinator";
 import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry } from "./job-registry";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
 import { createMotionRenderPlan, MOTION_RENDER_PLAN_V2_SCHEMA } from "./render-plan";
 import { MotionRenderAdmissionStore } from "./render-admission-store";
 import { MotionRenderPlanStore } from "./render-plan-store";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true }))); });
@@ -30,10 +30,6 @@ async function fixture() {
       renderAdmissions: new MotionRenderAdmissionStore({ admissionRoot: join(root, "render-admissions") })
     })
   };
-}
-
-async function trusted<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
 }
 
 function historicalV2Plan(): Record<string, unknown> {
@@ -68,11 +64,11 @@ describe("planned V2 read-only boundary", () => {
     const { jobs, plans, root } = await fixture();
     let executions = 0;
     const original = historicalV2Plan();
-    await expect(trusted(root, async () => await plans.bind({
+    await expect(withTestWorkspace(root, async () => await plans.bind({
       callerId: "cut:workspace", jobId: "cut:v2-direct-bind", plan: original
     }))).resolves.toEqual({ ok: false, code: "plan_invalid" });
-    await expect(trusted(root, async () => await plans.read({ callerId: "cut:workspace", jobId: "cut:v2-direct-bind" }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
-    await expect(trusted(root, async () => await jobs.events({ jobId: "cut:v2-direct-bind", callerId: "cut:workspace" }))).resolves.toMatchObject({ ok: false, code: "job_unknown" });
+    await expect(withTestWorkspace(root, async () => await plans.read({ callerId: "cut:workspace", jobId: "cut:v2-direct-bind" }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
+    await expect(withTestWorkspace(root, async () => await jobs.events({ jobId: "cut:v2-direct-bind", callerId: "cut:workspace" }))).resolves.toMatchObject({ ok: false, code: "job_unknown" });
     const attempts = [
       { jobId: "cut:v2-read-only", callerId: "cut:workspace", renderPlan: original, execute: async () => { executions += 1; return { ok: true }; } },
       { jobId: "cut:v2-read-only", callerId: "cut:workspace", renderPlan: original, execute: async () => { executions += 10; return { ok: true }; } },
@@ -80,14 +76,14 @@ describe("planned V2 read-only boundary", () => {
       { jobId: "cut:v2-read-only", callerId: "cut:other-workspace", renderPlan: structuredClone(original), execute: async () => { executions += 1_000; return { ok: true }; } }
     ];
     for (const attempt of attempts) {
-      await expect(trusted(root, async () => await jobs.submit({
+      await expect(withTestWorkspace(root, async () => await jobs.submit({
         ...attempt, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", renderPlan: attempt.renderPlan as never
       }))).resolves.toMatchObject({ ok: false, code: "job_plan_invalid" });
     }
     expect(executions).toBe(0);
-    await expect(trusted(root, async () => await plans.read({ callerId: "cut:workspace", jobId: "cut:v2-read-only" }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
-    await expect(trusted(root, async () => await plans.read({ callerId: "cut:other-workspace", jobId: "cut:v2-read-only" }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
-    await expect(trusted(root, async () => await jobs.events({ jobId: "cut:v2-read-only", callerId: "cut:workspace" }))).resolves.toMatchObject({ ok: false, code: "job_unknown" });
-    await expect(trusted(root, async () => await jobs.events({ jobId: "cut:v2-read-only-clone", callerId: "cut:workspace" }))).resolves.toMatchObject({ ok: false, code: "job_unknown" });
+    await expect(withTestWorkspace(root, async () => await plans.read({ callerId: "cut:workspace", jobId: "cut:v2-read-only" }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
+    await expect(withTestWorkspace(root, async () => await plans.read({ callerId: "cut:other-workspace", jobId: "cut:v2-read-only" }))).resolves.toEqual({ ok: false, code: "plan_unknown" });
+    await expect(withTestWorkspace(root, async () => await jobs.events({ jobId: "cut:v2-read-only", callerId: "cut:workspace" }))).resolves.toMatchObject({ ok: false, code: "job_unknown" });
+    await expect(withTestWorkspace(root, async () => await jobs.events({ jobId: "cut:v2-read-only-clone", callerId: "cut:workspace" }))).resolves.toMatchObject({ ok: false, code: "job_unknown" });
   });
 });

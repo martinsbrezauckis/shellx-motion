@@ -168,7 +168,8 @@ export class MotionHostJob {
     // running (or publish its onRunning transition) unless the promoted lease is durable.
     if (!promotedRun) throw new Error("Motion host lease promotion is unavailable.");
     this.leaseRun = promotedRun;
-    this.admittedAtMs = this.now();
+    // The durable reader requires lifecycle order even when the wall clock steps backward.
+    this.admittedAtMs = Math.max(this.startedAtMs, this.now());
     await this.onRunning?.();
   }
 
@@ -257,7 +258,7 @@ export class MotionHostJob {
   private async writeTerminalRecord(outcome: JobOutcome, detail: MotionHostJobEnd): Promise<boolean> {
     this.ended = true;
     if (this.heartbeat) clearInterval(this.heartbeat);
-    const endedAtMs = this.now();
+    const endedAtMs = Math.max(this.admittedAtMs ?? this.startedAtMs, this.now());
     // A trusted host may receive producer-provided evidence, but no committed failure may retain
     // an artifact handle. Rebuild the bounded envelope from the facts this write will retain; if
     // any fact cannot be represented, omit optional evidence rather than writing a record that

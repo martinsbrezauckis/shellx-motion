@@ -10,6 +10,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import {
   acquireDerivedOutputPublication,
   preflightMaterializedFrameSequence,
+  streamingFrameTimestampMs,
   type DerivedOutputPublication,
   type MaterializedFrameSequencePreflight,
   type MaterializedFrameSequencePreflightOptions,
@@ -35,6 +36,7 @@ import {
   type FfmpegExportPreset,
   type FfmpegRunner
 } from "@shellx-motion/renderer-ffmpeg";
+import { frameFileName } from "@shellx-motion/renderer-ffmpeg/internal/png-quality-input";
 import { createNativeRenderSession, INTERMEDIATE_FRAME_PNG_COMPRESSION_LEVEL } from "@shellx-motion/renderer-native";
 import { FrameLaneWarnings } from "./frame-lane-warnings";
 import { framesDirRefusal } from "./output-dir-guard";
@@ -168,7 +170,7 @@ export async function renderMaterializedFinalVideo(input: RenderMaterializedFina
         for (let frameIndex = 0; frameIndex < input.frameCount; frameIndex += 1) {
           const outputPath = join(input.framesDir, frameFileName(frameIndex));
           throwIfCancelled(input.signal, "native frame rendering");
-          const frame = await nativeSession.renderFrameAtMs(frameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs), outputPath);
+          const frame = await nativeSession.renderFrameAtMs(streamingFrameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs), outputPath);
           lastFrameReceipt = frame.receipt;
           frameLaneWarnings.observe(frame.receipt);
           if (!frame.ok) {
@@ -194,7 +196,7 @@ export async function renderMaterializedFinalVideo(input: RenderMaterializedFina
           Array.from({ length: input.frameCount }, (_, frameIndex) => ({
             outDir: input.framesDir,
             outputPath: join(input.framesDir, frameFileName(frameIndex)),
-            atMs: frameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs),
+            atMs: streamingFrameTimestampMs(frameIndex, input.pkg.motion.fps, input.pkg.motion.durationMs),
             ...(input.workflow ? { workflow: input.workflow } : {})
           })),
           browserSession,
@@ -338,12 +340,6 @@ function browserWorkflowEvidence(frame: { output?: unknown; receipt?: unknown })
   if (workflow === undefined && workflowTrace === undefined && !workflowHash) return undefined;
   return { ...(workflow !== undefined ? { workflow } : {}), ...(workflowTrace !== undefined ? { workflowTrace } : {}), ...(workflowHash ? { workflowHash } : {}) };
 }
-
-function frameTimestampMs(frameIndex: number, fps: number, durationMs: number): number {
-  return Math.max(0, Math.min(Math.round((frameIndex * 1000) / fps), Math.max(0, durationMs - 1)));
-}
-
-function frameFileName(frameIndex: number): string { return `${String(frameIndex + 1).padStart(6, "0")}.png`; }
 
 function record(value: unknown): Record<string, unknown> | undefined {
   return typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : undefined;

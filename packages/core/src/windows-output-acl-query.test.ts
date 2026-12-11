@@ -10,6 +10,7 @@ import {
   WINDOWS_OUTPUT_ACL_HELPER_SCRIPT,
   WINDOWS_OUTPUT_ACL_ONE_SHOT_SCRIPT,
   WINDOWS_OUTPUT_ACL_QUERY_PER_PATH,
+  type WindowsPrivateAclTarget,
   type WindowsOutputAclQueryRoutes
 } from "./windows-output-acl-query";
 import { parseWindowsOutputAclSnapshots } from "./windows-output-acl";
@@ -27,7 +28,7 @@ describe("Windows output ACL query scripts", () => {
 
   it("runs the same per-directory query text in the helper as in the one-shot", () => {
     expect(WINDOWS_OUTPUT_ACL_ONE_SHOT_SCRIPT).toContain(`foreach($path in @($paths)){${WINDOWS_OUTPUT_ACL_QUERY_PER_PATH}}`);
-    expect(WINDOWS_OUTPUT_ACL_HELPER_SCRIPT).toContain(`foreach($path in @($paths)){${WINDOWS_OUTPUT_ACL_QUERY_PER_PATH}}`);
+    expect(WINDOWS_OUTPUT_ACL_HELPER_SCRIPT).toContain(`if($path -is [string]){${WINDOWS_OUTPUT_ACL_QUERY_PER_PATH}}`);
   });
 
   it("is static: one line, no double quote, no caller text, paths only through stdin", () => {
@@ -90,7 +91,7 @@ describe("asciiJson over a real pipe", () => {
 
 describe("queryWindowsOutputAclJson routing", () => {
   function routes(overrides: Partial<WindowsOutputAclQueryRoutes>) {
-    const calls = { helper: [] as string[], oneShot: [] as Array<readonly string[]> };
+    const calls = { helper: [] as string[], oneShot: [] as Array<Parameters<WindowsOutputAclQueryRoutes["oneShot"]>[0]> };
     const value: WindowsOutputAclQueryRoutes = {
       helper: async (payload) => { calls.helper.push(payload); return "[]"; },
       oneShot: async (paths) => { calls.oneShot.push(paths); return "[ONE-SHOT]"; },
@@ -170,5 +171,12 @@ describe("Windows output ACL helper on a real child", () => {
     await expect(helper.request(asciiJson([join(root, "missing")]))).rejects.toThrow(/query failed/);
     expect(parseWindowsOutputAclSnapshots(await helper.request(asciiJson([root])), 1)).toHaveLength(1);
     expect(helper.childrenStarted).toBe(1);
+
+    const targets: WindowsPrivateAclTarget[] = [{ path: root, kind: "directory" }, { path: file, kind: "file" }];
+    const warm = parseWindowsOutputAclSnapshots(await helper.request(asciiJson(targets)), targets.length);
+    const oneShot = parseWindowsOutputAclSnapshots(await runWindowsOutputAclOneShot(targets), targets.length);
+    expect(warm).toEqual(oneShot);
+    expect(helper.childrenStarted).toBe(1);
+    await expect(helper.request(asciiJson([{ path: root, kind: "file" }]))).rejects.toThrow(/wrong type/);
   }, 90_000);
 });

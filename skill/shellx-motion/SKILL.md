@@ -21,6 +21,7 @@ Use this skill for local ShellX Motion package work and Motion-owned rendering c
 ## Cold-start recipe
 
 When configured as MCP, Motion's bridge reads the owner-private per-start listener record, authenticates that listener before sending the per-start credential or request body, and never forwards the durable Workbench key; never put a token in agent config. If stopped, ask the host to start Motion with the required authoring roots and separate render package/input/output roots (or use the Workbench launcher and human Browse grants), then retry; request fields never create those authorities and remote publishing stays off.
+See [Connect an agent](../../docs/public/connections.md) for desktop and headless setup.
 
 ```bash
 # Installed form. In a source checkout: pnpm --filter @shellx-motion/cli run cli -- <cmd>
@@ -46,20 +47,23 @@ shellx-motion debug preview-frame \
 
 Use `--value-json` only for typed JSON syntax; rich controls still accept only declared scalar controls and construct-specific bounds.
 
-## Browser path reveals
+## Path reveals
 
-Use the existing rich setter with `pathReveal.start` or `pathReveal.end` only on a declared,
-single-subpath `shape: "path"`/`"freeform"` layer with a visible positive-width stroke. Both values
-are independent `[0,1]` scalars; `end <= start` is an empty window, not a wrap or reverse. It is a
-browser-only `shape.path.reveal` feature: call `motion.capabilities.match` before choosing native,
-which refuses it. Full contract and pixel-proof matrix: [path-reveals.md](../../docs/public/path-reveals.md).
+Use `pathReveal.start` and `pathReveal.end` on a visibly stroked, single-subpath `path` or
+`freeform` shape. Each is a `[0,1]` scalar. `end <= start` draws no stroke. Browser accepts the
+full validated contract. GPU admits one simple contour using the fixed command subset with
+a butt cap and miter join. Native refuses `shape.path.reveal`. See [Path reveals](../../docs/public/path-reveals.md).
 
 ## Static particles and points trails
 
-Use `effects.trail` only on declared `particles` or ordered `points` layers: static `durationMs` 1..2000 and integer `samples` 2..8.
-Use `layer-create` for the record and `layer-rich-set` only for its scalars; it is not a keyframe target, formula, physics system, persistent history, or GPU effect.
-The active budget is 8,192 trail vertices and renderer stroke work refuses above 2,000,000 pixels. Use `pathReveal` for exact path engraving.
-Use a trail for a moving particle/point accent. Contract, CPU-lane boundaries, and test matrix: [trails.md](../../docs/public/trails.md).
+Use `effects.trail` on ordinary particles and ordered points. It accepts a static `durationMs`
+of 1..2000 and 2..8 integer `samples`. The geometry has an 8,192-vertex budget and a
+2,000,000-pixel stroke-work ceiling. Browser and Native draw it on CPU. The GPU scene lane
+uses a fixed raster path. Compute v1 refuses the effect, and compute v2 has its own analytic
+trail. See [Trails](../../docs/public/trails.md).
+
+Run `motion.capabilities.match` on the package before choosing a lane. Verify GPU pixels and
+adapter evidence on the target host.
 
 ## Surface facts that trap agents
 
@@ -81,27 +85,25 @@ Each of these is verified current behaviour, not a caveat. Read them before scri
 4. **CLI `render` returns the receipt inline and writes an output-sidecar copy.** Debug API/MCP
    `motion.render.final` returns it inline, but persists only under a caller/server-governed `receiptsRoot`; without that root it is envelope-only.
    `preview` and `capture-browser` write theirs beside the frame in `--out`; `template apply`,
-   `template media-replace` and `render-batch` write into the output package's `receipts/`.
-5. **Renders block, but the job IS observable from another process** — name it with `--job-id` and
-   poll `motion.job.get` (see "Watching work you started"). Not live: `motion.render.status` /
-   `.queue` summarize receipt files and cannot see work in flight. `motion.render.cancel` writes a
-   `render.cancel` receipt and touches no process; `motion.render.retry` writes a `not_run` record
-   nothing consumes. Re-run by invoking the render again; never say those two stopped anything.
+   `template media-replace` write inside the output package. Batch receipts live under the
+   batch workspace's `receipts/`. See [receipt destinations](../../docs/public/receipts-and-trust.md#where-receipts-live).
+5. **Use `motion.job.*` for submitted work.** The CLI `render` and Debug `motion.render.final`
+   calls block. The legacy `motion.render.status`, `.queue`, `.cancel`, and `.retry` commands
+   operate on receipt evidence. See [Watching work you started](#watching-work-you-started).
 6. **Depth compositions reject non-`normal` blend modes and all mattes.** Giving one layer `depth`
    makes it mandatory on every generated visual layer, requires a `camera`, bounds it to -0.9…3, and
    refuses any `blendMode` but `normal` (`depth planes do not yet support layer blend modes`). Build
    a lighten/screen glow as a `layer.gradient` under `normal`, or keep it out of the depth stack;
    `adjustment` layers are exempt and stay screen-space.
-7. **A long 1080p browser render can hit its adaptive per-job memory ceiling.** `doctor` reports the
-   resolved value from total/free RAM and job concurrency (6 GiB is only the no-host-facts fallback). The governor
-   aborts with `job_rss_limit_exceeded`; the CLI returns a structured JSON failure envelope (`ok: false`, with that error code) and exits non-zero. Peak grows with FRAME COUNT and
-   `effects.motionBlur.samples` multiplies it — measured, 450 frames at 1080p30 with two environment
-   layers and 3-sample blur peaked at 5.07 GiB. More admitted memory also raises bounded CPU point
-   clouds through 8K/16K/32K/65K tiers; a weaker host refuses rather than dropping points.
+7. **Check the adaptive memory ceiling with `doctor`.** The governor aborts with
+   `job_rss_limit_exceeded` when sampled process memory crosses the ceiling. The CLI writes a
+   structured JSON failure envelope and exits non-zero. See [Rendering](../../docs/public/rendering.md#streamed-final-video)
+   for streamed, segmented, and materialized delivery.
 8. **MCP supports two protocol eras.** Modern `2026-07-28` clients call `server/discover` without initialize;
    legacy `2025-06-18` clients retain initialize/list/call. Trust the schemas in either mode; the server grant remains the ceiling.
-9. **Discovery reports the shared cached update status.** Startup, periodic, About-page, and agent
-   checks use one result; read `updateAvailable`, `latestVersion`, and `checkedAt` instead of making a separate network request.
+9. **Discovery reports the Debug Server's cached update status.** The server's automatic checks and
+   About share `updateAvailable`, `latestVersion`, and `checkedAt`. See the
+   [update channel guide](../../docs/public/security-model.md#the-automatic-quiet-update-channel).
 
 ## Environment authoring
 
@@ -193,8 +195,10 @@ Layers are positioned by **top-left**, so to centre a `w x h` layer on a point, 
 
 ## Gradients: use `layer.gradient`, not stacked shapes
 
-Any shape layer takes a gradient. **Reach for this before building an SVG asset or stacking
-translucent ellipses** — stacked flat fills band visibly, because shape fills are flat by design.
+Browser faithfully renders gradients on the closed legacy primitives `rect` (including
+`rectangle`), `rounded-rect`, `ellipse`, `triangle`, and `star`. Strict GPU admits gradients on
+`rect`. Native refuses gradients. See [Shape geometry v1](../../docs/public/shape-geometry.md)
+for open contours and legacy paths. Run `motion.capabilities.match` for the package.
 
 ```jsonc
 { "id": "glow", "type": "shape", "shape": "ellipse",
@@ -210,7 +214,6 @@ translucent ellipses** — stacked flat fills band visibly, because shape fills 
 - `type` is `radial` or `linear`. Linear takes `angle` (degrees, clockwise from "to top");
   radial takes `centerX` / `centerY` in 0..1.
 - 2–16 stops, each `offset` in 0..1.
-- Browser faithfully renders gradients on the closed legacy primitives `rect` (including the `rectangle` alias), `rounded-rect`, `ellipse`, `triangle`, and `star`; strict GPU accepts only `rect` and Native refuses gradients. Legacy `path` / `freeform` gradients remain refused until closure is proven; open v1 contours stay stroke-only.
 - `gradient.angle` is keyframable, so a linear gradient can sweep.
 - This is how you build a glow, a vignette, a soft light or a sky wash. A flat-filled ellipse at
   low opacity renders as a **grey disc**, not as light.
@@ -293,29 +296,22 @@ names the flag. Full response shape, statuses and the traps:
 
 ## Watching work you started
 
-A render blocks until it finishes. To report progress, **name the job when you start it** and ask
-about it from anywhere:
+For asynchronous work, call `motion.job.submit` with `packageRoot` and `outputPath`. Final-video
+delivery streams by default. Supply `segmented: { segmentFrames: 120 }` for durable segments.
+Keep the returned `jobId` and the same authenticated owner for `motion.job.get`, `motion.job.list`,
+and ordered replay with `motion.job.events`. Use `motion.job.cancel` to request cancellation and
+wait for a terminal outcome. `motion.job.retry` creates a new linked job for an eligible failed run.
+Reconcile `committed: true` before retrying. Failed records may omit `error`. Stop on cancellation
+or when `pollAfterMs` disappears. See the [job lifecycle contract](../../docs/public/JOB_STATUS.md).
+
+For blocking CLI `render`, choose a `--job-id` up front and match the stable `--caller-id` when polling:
 
 ```bash
 shellx-motion render ./pkg --out out.mp4 --job-id my:render-1 --caller-id my-host:main
-shellx-motion job get my:render-1 --caller-id my-host:main   # from any other process, while it runs
+shellx-motion job get my:render-1 --caller-id my-host:main   # from another process
 ```
 
-Over MCP: `motion.job.get` / `motion.job.list`, with `jobId` passed to `motion.render.final`.
-
-- **You choose the id** — that is how you hold the handle before the work starts. Omit it and Motion
-  mints one, returned as `jobId` on the result: enough to look up afterwards, useless for live progress.
-- **`--caller-id` must match** between render and query. Visibility is per-owner, so a mismatch
-  correctly answers `job_not_visible`. One stable value per workspace, never a pid.
-- **`motion.render.status`/`.queue` cannot see running work** — they read receipt files, written when
-  an operation finishes. Use `motion.job.*` for anything live.
-
-**`pending` means waiting for a machine slot — say "waiting", not "rendering".** `startedAtMs` is
-absent for exactly that period; once ended, `queueWaitMs` says how much was queueing.
-
-Switch on `job.state` (`pending` · `running` · `succeeded` · `failed` · `cancelled` · `skipped`),
-stop polling when `pollAfterMs` is absent, and never treat a query error (`job_unknown`,
-`job_expired`, `job_not_visible`) as a failed render — they describe the lookup, not the job.
+For blocking `motion.render.final`, pass `jobId` and poll through `motion.job.get` as the same owner.
 
 ## Source-of-truth references
 
@@ -328,7 +324,7 @@ stop polling when `pollAfterMs` is absent, and never treat a query error (`job_u
   trusted local agent-authored scripts; it does not enable script import.
 - Read [environments, depth cameras and the render budget](references/environments-depth-and-budget.md)
   before authoring an environment, a depth camera, or anything longer than a few seconds at 1080p:
-  the closed value sets, the exact camera-parallax arithmetic, and the measured memory ceiling.
+  the closed value sets, camera-parallax arithmetic, and host memory policy.
 - Read [implemented features](../../docs/public/FEATURES.md) before promising a capability or native host
   editability.
 - Building or updating a HOST integration (Cut, Design Studio, anything driving Motion)? Read
@@ -336,12 +332,6 @@ stop polling when `pollAfterMs` is absent, and never treat a query error (`job_u
   side and what the host has to change on its own, and ends with a checklist. For the job/progress
   surface specifically, [cut-job-integration-spec.md](../../docs/public/cut-job-integration-spec.md)
   is the precise implementation spec.
-- Read [JOB_STATUS.md](../../docs/public/JOB_STATUS.md) before acting on the state of work you asked
-  for. It defines every state, what you should do in it, which fields it guarantees, and which
-  neighbouring state it is confusable with. Two rules carry most of the weight: **switch on
-  `outcome`, never on whether an artifact path is present** — a failed encode can leave a
-  truncated file — and **never auto-retry a `cancelled` job**, which is why `cancelled` never
-  carries an `error` and `failed` always does.
 - Read the [Debug API operator guide](../../docs/public/DEBUG_API.md) for server authentication,
   transports, discovery, and closed [checkpoint](references/checkpoint-storyboard.md),
   [relation](references/timeline-relations.md), and [relation-action](references/timeline-relation-actions.md) authoring.

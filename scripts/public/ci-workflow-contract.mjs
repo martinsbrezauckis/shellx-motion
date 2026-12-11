@@ -76,9 +76,15 @@ requireText("host verification", host, "os: macos-latest");
 requireText("host verification", host, "pnpm run typecheck");
 requireText("host verification", host, "pnpm run build");
 requireText("host verification", host, "pnpm run contracts:check");
-requireText("host verification", host, "pnpm --filter @shellx-motion/core exec vitest run");
+requireText("host verification", host, "node-version: 24.24.0");
+requireText("host verification", host, "cd packages/core");
+requireText("host verification", host, 'for test_file in "${focused_tests[@]}"');
+requireText("host verification", host, '[[ ! -f "$test_file" ]]');
+requireText("host verification", host, 'pnpm exec vitest run --testTimeout=45000 "$test_file"');
+forbidText("host verification", host, "--passWithNoTests");
 requireText("host verification", host, "src/windows-job-object.test.ts");
 requireText("host verification", host, "src/path-contract.test.ts");
+requireText("host verification", host, "src/package-id-path-safety.test.ts");
 forbidText("host verification", host, "SHELLX_MOTION_BROWSER");
 
 const verify = contents.get("verify");
@@ -86,10 +92,14 @@ requireText("verify", verify, "timeout-minutes: 60");
 requireText("verify", verify, "SHELLX_MOTION_BROWSER: /usr/bin/google-chrome");
 requireText("verify", verify, "run: pnpm test");
 requireText("verify", verify, "name: Linux verification");
-const declaredScripts = new Set(Object.keys(JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).scripts));
+requireText("verify", verify, "run: pnpm run build:verify");
+const { scripts } = JSON.parse(readFileSync(resolve(root, "package.json"), "utf8"));
+if (scripts["build:verify"] !== "node scripts/public/shipping-reachability-gate.mjs && node scripts/public/verify-install.mjs") {
+  failures.push("verify: build:verify must run source reachability before install verification");
+}
 for (const [name, text] of contents) {
   for (const match of text.matchAll(/\bpnpm\s+run\s+([A-Za-z0-9][A-Za-z0-9:_.-]*)/g)) {
-    if (!declaredScripts.has(match[1])) failures.push(`${name}: undeclared package script ${match[1]}`);
+    if (!Object.hasOwn(scripts, match[1])) failures.push(`${name}: undeclared package script ${match[1]}`);
   }
 }
 

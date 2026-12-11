@@ -4,10 +4,10 @@ import { parseCubicBezierEasing, parseStepsEasing } from "./functional-easing";
 import { evaluateMotionGradientColorKeyframes } from "./motion-gradient-color-keyframes";
 // The evaluator's readability gate lives in core/keyframe-readability so validate, the panels and
 // this file cannot drift about which keyframes animate. See that module's header for the history.
-import { assertReadableLayerKeyframes, readNumericKeyframes, readStringKeyframes, type NumericMotionKeyframe } from "./keyframe-readability";
+import { readNumericKeyframes, readStringKeyframes, type NumericMotionKeyframe } from "./keyframe-readability";
 import { parseMotionPathViewBox, validateMotionPathData } from "./path-contract";
 import { assertMotionPathRevealLayer } from "./path-reveal";
-import { cloneMotionKeyframe, interpolateSpatialPosition } from "./spatial-path";
+import { interpolateSpatialPosition } from "./spatial-path";
 import { assertGenericLayerStructuralTarget } from "./timeline-group-boundary";
 import { uniqueDuplicateLayerId } from "./timeline-layer-ids";
 import { executeLayerSplit } from "./timeline-split-executor";
@@ -39,7 +39,6 @@ export { SUPPORTED_KEYFRAME_TARGET_LIST } from "./keyframe-targets";
 import {
   BLEND_MODE_KEYFRAME_TARGETS,
   COLOR_KEYFRAME_TARGETS,
-  DISCRETE_STRING_KEYFRAME_TARGETS,
   NON_NEGATIVE_KEYFRAME_TARGETS,
   PAN_KEYFRAME_TARGETS,
   POSITIVE_KEYFRAME_TARGETS,
@@ -5040,140 +5039,6 @@ function animationPresetKeyframes(input: AnimationPresetKeyframeInput): LayerKey
   if (input.preset === "slide-down-out") return slideDownOut;
   if (input.preset === "lower-third-in") return [...fadeIn, ...slideUpIn];
   return [...fadeOut, ...slideDownOut];
-}
-
-function splitLayerTransitions(layer: MotionLayer): {
-  original: MotionLayer["transitions"] | undefined;
-  split: MotionLayer["transitions"] | undefined;
-} {
-  const original = layer.transitions?.in ? { in: { ...layer.transitions.in } } : undefined;
-  const split = layer.transitions?.out ? { out: { ...layer.transitions.out } } : undefined;
-  return { original, split };
-}
-
-/**
- * Refuse a rewriting mutation when a keyframe track is not an array.
- *
- * `MotionLayer["keyframes"]` is typed as `Partial<Record<target, MotionKeyframe[]>>`, and that type
- * is a promise the loader does not keep: `loadMotionPackage` is a shallow reader that spreads
- * `keyframes` through untouched, so a hand-written `motion.json` can hold `"opacity": { "0": 0 }`
- * and reach here. `unreadableLayerKeyframes` deliberately skips such a track — "must be an array" is
- * the validator's own structural error and reporting it as unreadable keyframes would double-count
- * it under a misleading name — which otherwise leaves the split free to drop the track entirely.
- * A malformed track must be refused before the mutation can delete the author's data and
- * allow the result to validate. That is the laundering the readability gate prevents.
- *
- * @param layer the layer about to be rewritten.
- * @param layerIndex the layer's index in `motion.layers`, so the path matches the validator's.
- * @param operation author-facing name of the mutation.
- * @throws Error naming the offending track's JSON path and the shape the engine reads.
- */
-function assertArrayKeyframeTracks(layer: MotionLayer, layerIndex: number, operation: string): void {
-  for (const [target, entries] of Object.entries(layer.keyframes ?? {})) {
-    if (Array.isArray(entries)) continue;
-    throw new Error(
-      `${operation} would rewrite this layer's keyframes, and /layers/${layerIndex}/keyframes/${target}`
-      + ` is not an array. A keyframe track is a list of { "atMs": <milliseconds>, "value": <number or`
-      + ` string> } objects. Rewriting it now would drop the whole track without a trace, so this`
-      + ` refuses instead.`
-    );
-  }
-}
-
-/**
- * Cut every keyframe track on a layer at `atMs`, into the head half and the tail half.
- *
- * ITERATES THE LAYER'S OWN TARGETS, NOT A STATIC LIST
- *
- * This walked `SUPPORTED_KEYFRAME_TARGET_LIST`, which cannot contain the DYNAMIC targets the schema
- * accepts: `shader.uniforms.<name>` is a legal, engine-readable keyframe target whenever the layer
- * declares that uniform (see `validateLayerKeyframes`), and `effectiveLayerAtMs` interpolates it. A
- * target the static list does not name appeared in neither half, so splitting the layer deleted the
- * track outright. The shipped `fixtures/packages/restricted-shader` exercises a dynamic
- * `shader.uniforms.u_speed` target that both split halves must retain.
- *
- * Reading the layer's own keys makes the set of tracks that survive a split equal to the set of
- * tracks the author wrote, which is the only definition that cannot go stale as targets are added.
- * A target this engine does not support survives too — the post-mutation validator then reports
- * `unsupported keyframe target` at its path, which is a true answer the author can act on, where
- * silently deleting it was not.
- *
- * @param keyframes the layer's stored keyframe map, already proven readable by the caller's gate.
- * @param atMs split point, in document milliseconds.
- * @returns the two halves, each `undefined` when the layer had no tracks at all.
- */
-function splitLayerKeyframes(
-  keyframes: MotionLayer["keyframes"],
-  atMs: number
-): { original: MotionLayer["keyframes"] | undefined; split: MotionLayer["keyframes"] | undefined } {
-  if (!keyframes) return { original: undefined, split: undefined };
-  const original: Record<string, MotionKeyframe[]> = {};
-  const split: Record<string, MotionKeyframe[]> = {};
-
-  for (const [target, frames] of Object.entries(keyframes)) {
-    if (!Array.isArray(frames) || frames.length === 0) continue;
-    const sorted = [...frames].sort((left, right) => left.atMs - right.atMs);
-    const boundary = boundaryKeyframe(target, sorted, atMs);
-    const before = sorted.filter((frame) => frame.atMs < atMs).map(cloneMotionKeyframe);
-    const after = sorted.filter((frame) => frame.atMs > atMs).map(cloneMotionKeyframe);
-    const exact = sorted.find((frame) => frame.atMs === atMs);
-    const boundaryFrame = cloneMotionKeyframe(exact ?? boundary);
-    original[target] = [...before, boundaryFrame];
-    split[target] = [cloneMotionKeyframe(exact ?? boundary), ...after];
-  }
-
-  return {
-    original: Object.keys(original).length > 0 ? original as MotionLayer["keyframes"] : undefined,
-    split: Object.keys(split).length > 0 ? split as MotionLayer["keyframes"] : undefined
-  };
-}
-
-/**
- * The keyframe both halves share at the split point: the track's value at `atMs`.
- *
- * WHY THERE IS NO LONGER A DEFAULT VALUE
- *
- * This used to end `value: value ?? keyframes[0]?.value ?? 0`. Both fallbacks fire in exactly one
- * situation — the interpolator refused the track — and in that situation neither is an answer. The
- * middle term hands back the FIRST keyframe's value regardless of where the split lands, which is
- * not the value at `atMs` and is not even the right type when the track's values do not match its
- * target. The final `?? 0` writes a literal zero. A malformed `{ t, v }` track could
- * therefore be replaced by synthesized `{ atMs, value: 0 }` keyframes, deleting the
- * authored track and allowing the result to validate.
- *
- * `splitLayerAtMs` now proves the whole layer readable before calling this, so the interpolators can
- * only refuse for the one remaining reason: the track's values are the wrong TYPE for its target —
- * strings on `opacity`, numbers on `fill`. That is a nameable authoring mistake, so it is named.
- *
- * @param target the keyframe target, which selects the interpolation family.
- * @param keyframes the track's keyframes, sorted, non-empty and readable.
- * @param atMs split point, in document milliseconds.
- * @returns the boundary keyframe, carrying the easing of the segment it lands in.
- * @throws Error when the track's values do not fit its target and no boundary value exists.
- */
-function boundaryKeyframe(target: string, keyframes: MotionKeyframe[], atMs: number): MotionKeyframe {
-  const isColor = COLOR_KEYFRAME_TARGETS.has(target as MotionKeyframeTarget);
-  const isDiscreteString = DISCRETE_STRING_KEYFRAME_TARGETS.has(target as MotionKeyframeTarget);
-  const value = isColor
-    ? interpolateColor(keyframes, atMs)
-    : isDiscreteString
-      ? interpolateString(keyframes, atMs)
-    : interpolateNumber(keyframes, atMs);
-  if (value === null) {
-    const expected = isColor ? "a colour string" : isDiscreteString ? "a string" : "a finite number";
-    throw new Error(
-      `Layer split cannot compute a boundary value for ${target} at ${atMs}ms:`
-      + ` every keyframe on this target must hold ${expected}, and at least one does not.`
-      + ` Fix the values on ${target} and split again; inventing a boundary value here would write`
-      + ` animation the author never authored.`
-    );
-  }
-  const activeFrame = [...keyframes].reverse().find((frame) => frame.atMs < atMs);
-  return {
-    atMs,
-    value,
-    ...(activeFrame?.easing ? { easing: activeFrame.easing } : {})
-  };
 }
 
 function layerTimingSnapshot(layer: MotionLayer): LayerTimingSnapshot {

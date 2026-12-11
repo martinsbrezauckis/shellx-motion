@@ -284,7 +284,10 @@ function assertMaximum(value: number, member: string): void {
 }
 
 function assertReleasedTransition(previous: PairedPublishedFileIdentity, current: PairedPublishedFileIdentity, member: string): void {
-  if (previous.dev !== current.dev || previous.ino !== current.ino || previous.size !== current.size || previous.mtimeMs !== current.mtimeMs || previous.nlink < 2 || current.nlink !== 1 || current.ctimeMs < previous.ctimeMs) {
+  // Unlink updates ctime using the filesystem clock, which can step backward. Bind the exact
+  // link transition here and require ctime equality again once the released inode is captured.
+  if (previous.dev !== current.dev || previous.ino !== current.ino || previous.size !== current.size
+    || previous.mtimeMs !== current.mtimeMs || previous.nlink !== 3 || current.nlink !== 1) {
     throw new Error(`Paired held ${member} evidence changed outside its exact anchor-release transition.`);
   }
 }

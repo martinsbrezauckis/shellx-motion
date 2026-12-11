@@ -106,6 +106,36 @@ describe("MotionHostJob terminal persistence acknowledgement", () => {
     });
   });
 
+  it.each([
+    { admission: -800, completion: 500, publishedStart: 0, publishedEnd: 500 },
+    { admission: 100, completion: -800, publishedStart: 100, publishedEnd: 100 }
+  ])("keeps a completed job readable after a backward wall-clock step ($admission, $completion)", async ({
+    admission, completion, publishedStart, publishedEnd
+  }) => {
+    const state = await fixture();
+    await state.trusted(async () => {
+      const createdAtMs = Date.now();
+      let now = createdAtMs;
+      const job = await MotionHostJob.begin({
+        lane: "connector", operation: "connector.template_to_cut", leases: state.leases, records: state.records,
+        now: () => now
+      });
+      now = createdAtMs + admission;
+      await job.markRunning();
+      await expect(state.view.get(job)).resolves.toMatchObject({ ok: true, job: { lifecycle: "running" } });
+      now = createdAtMs + completion;
+      await expect(job.endAcknowledged("succeeded")).resolves.toBe(true);
+      expect(await state.leases.readLiveLeases()).toHaveLength(0);
+      await expect(state.view.get(job)).resolves.toMatchObject({
+        ok: true,
+        job: { lifecycle: "ended", outcome: "succeeded", durationMs: publishedEnd, queueWaitMs: publishedStart }
+      });
+      await expect(state.records.read(job)).resolves.toMatchObject({
+        ok: true, record: { createdAtMs, startedAtMs: createdAtMs + publishedStart, endedAtMs: createdAtMs + publishedEnd }
+      });
+    });
+  });
+
   it("returns false without a record store and still frees the host lease", async () => {
     const state = await fixture();
     await state.trusted(async () => {

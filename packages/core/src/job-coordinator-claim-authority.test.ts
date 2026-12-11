@@ -7,9 +7,9 @@ import { MotionJobEventStore } from "./job-event-store";
 import { MotionJobIdentityClaimHandle, MotionJobIdentityClaimStore } from "./job-identity-claim-store";
 import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry } from "./job-registry";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
 import { createMotionRenderPlan, type MotionRenderPlan } from "./render-plan";
 import { MotionRenderPlanStore } from "./render-plan-store";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const roots: string[] = [];
 const CALLER_ID = "cut:terminal-evidence";
@@ -27,11 +27,11 @@ describe("MotionJobCoordinator claim authority", () => {
       await expect(submit(fixture, { jobId: plannedJobId, renderPlan: plan, execute: async () => { executions += 1; return { ok: true }; } }))
         .resolves.toMatchObject({ ok: false, code: "capability_unavailable" });
       await expectHeldPhase(fixture, plannedJobId, { mode: "planned", planFingerprint: plan.fingerprint }, "plan_bound");
-      await expect(inWorkspace(fixture.root, async () => await fixture.jobs.jobView().get({ jobId: plannedJobId, callerId: CALLER_ID })))
+      await expect(withTestWorkspace(fixture.root, async () => await fixture.jobs.jobView().get({ jobId: plannedJobId, callerId: CALLER_ID })))
         .resolves.toEqual({ ok: false, code: "job_unknown" });
-      await expect(inWorkspace(fixture.root, async () => await fixture.jobs.events({ jobId: plannedJobId, callerId: CALLER_ID })))
+      await expect(withTestWorkspace(fixture.root, async () => await fixture.jobs.events({ jobId: plannedJobId, callerId: CALLER_ID })))
         .resolves.toMatchObject({ ok: false, code: "job_unknown" });
-      await expect(inWorkspace(fixture.root, async () => await fixture.jobs.cancel({ jobId: plannedJobId, callerId: CALLER_ID })))
+      await expect(withTestWorkspace(fixture.root, async () => await fixture.jobs.cancel({ jobId: plannedJobId, callerId: CALLER_ID })))
         .resolves.toMatchObject({ ok: false, code: "job_unknown" });
 
       const legacyJobId = "cut:evidence-missing-initial-lease-legacy";
@@ -39,7 +39,7 @@ describe("MotionJobCoordinator claim authority", () => {
         .resolves.toMatchObject({ ok: false, code: "capability_unavailable" });
       await expectHeldPhase(fixture, legacyJobId, { mode: "legacy-planless" }, "admission_bound");
       expect(executions).toBe(0);
-      await expect(inWorkspace(fixture.root, async () => await fixture.leases.readLiveLeases())).resolves.toHaveLength(0);
+      await expect(withTestWorkspace(fixture.root, async () => await fixture.leases.readLiveLeases())).resolves.toHaveLength(0);
     } finally {
       announceSpy.mockRestore();
     }
@@ -140,7 +140,7 @@ async function submit(
   fixture: Awaited<ReturnType<typeof coordinator>>,
   input: { jobId: string; renderPlan?: MotionRenderPlan; execute: (signal: AbortSignal) => Promise<MotionJobCoordinatorExecution> }
 ) {
-  return await inWorkspace(fixture.root, async () => await fixture.jobs.submit({
+  return await withTestWorkspace(fixture.root, async () => await fixture.jobs.submit({
     ...input, callerId: CALLER_ID, lane: "ffmpeg", frameLane: "gpu", operation: "render.final"
   }));
 }
@@ -149,11 +149,11 @@ async function expectNoTerminalRecord(fixture: Awaited<ReturnType<typeof coordin
   // Wait for the lease to go by a wall-clock deadline, not a poll count: release follows machine load.
   const deadline = Date.now() + 30_000;
   for (;;) {
-    const leases = await inWorkspace(fixture.root, async () => await fixture.leases.readLiveLeases());
+    const leases = await withTestWorkspace(fixture.root, async () => await fixture.leases.readLiveLeases());
     if (leases.length === 0 || Date.now() >= deadline) break;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  await expect(inWorkspace(fixture.root, async () => await fixture.jobs.jobView().get({ jobId, callerId: CALLER_ID })))
+  await expect(withTestWorkspace(fixture.root, async () => await fixture.jobs.jobView().get({ jobId, callerId: CALLER_ID })))
     .resolves.toEqual({ ok: false, code: "job_unknown" });
 }
 
@@ -163,7 +163,7 @@ async function expectHeldPhase(
   admission: { mode: "legacy-planless" } | { mode: "planned"; planFingerprint: string },
   phase: "admission_bound" | "plan_bound" | "executing" | "settling" | "terminal_evidence"
 ): Promise<void> {
-  const acquired = await inWorkspace(fixture.root, async () => await fixture.identityClaims.acquire({ callerId: CALLER_ID, jobId, admission }));
+  const acquired = await withTestWorkspace(fixture.root, async () => await fixture.identityClaims.acquire({ callerId: CALLER_ID, jobId, admission }));
   expect(acquired).toMatchObject({ ok: false, code: "claim_held", claim: { phase } });
 }
 
@@ -178,8 +178,4 @@ function renderPlan(): MotionRenderPlan {
     runtime: { engine: "ffmpeg@7.1", routeFingerprint: "d".repeat(64), presetFingerprint: "e".repeat(64), capabilityFingerprint: "f".repeat(64) },
     compatibility: { version: 1, state: "current" }
   });
-}
-
-async function inWorkspace<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
 }

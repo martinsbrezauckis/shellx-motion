@@ -53,6 +53,13 @@ describe("shared nonshipping source convention", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("keeps review-bundle traversal test hooks out of the Core pack manifest", () => {
+    const core = discoverPackages().find((pkg) => pkg.name === "@shellx-motion/core")!;
+    const { expected } = expectedPackedFiles(core);
+    expect([...expected].filter((file) => file.startsWith("dist/internal/review-bundle-receipt-traversal-test-hooks.")))
+      .toEqual([]);
+  });
+
   it("excludes every unadopted module from the three affected packed manifests", () => {
     const names = new Set([
       "@shellx-motion/core",

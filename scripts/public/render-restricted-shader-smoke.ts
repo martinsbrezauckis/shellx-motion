@@ -3,6 +3,7 @@ import { readFile, rm, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCli } from "../../packages/cli/src/main";
+import { readField, readStreamedBrowserFrames } from "./render-rich-smoke-evidence";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const packageRoot = join(repoRoot, "fixtures", "packages", "restricted-shader");
@@ -25,13 +26,13 @@ assert(render.ok, `Restricted shader render failed: ${JSON.stringify(render, nul
 assert.equal(readField(render, "lane"), "ffmpeg");
 assert.equal(readField(render, "frameLane"), "browser");
 assert.equal(readField(render, "preset"), "mp4-h264");
-assert.equal(readField(readField(render, "frames"), "count"), 29);
+const receipt = readField(render, "receipt");
+const frames = readStreamedBrowserFrames(receipt, 29);
 await stat(outputPath);
 const bytes = await readFile(outputPath);
 assert.equal(bytes.subarray(4, 8).toString("ascii"), "ftyp");
 
-const frameReceipt = readField(render, "frameReceipt");
-const shaders = readField(readField(frameReceipt, "output"), "shaders");
+const shaders = readField(frames.output, "shaders");
 assert.equal(readField(shaders, "policy"), "restricted-package-glsl");
 assert.deepEqual(readField(shaders, "layers"), [{
   layerId: "signal-bloom",
@@ -74,15 +75,11 @@ console.log(JSON.stringify({
   packageRoot,
   outputPath,
   bytes: bytes.byteLength,
-  frames: readField(readField(render, "frames"), "count"),
+  frames: frames.count,
+  receiptPath: readField(render, "receiptPath"),
   shaderEvidence: shaders,
   quality: {
     framePath: readField(quality, "framePath"),
     visualDiff: readField(quality, "visualDiff")
   }
 }, null, 2));
-
-function readField(value: unknown, key: string): unknown {
-  assert(typeof value === "object" && value !== null && !Array.isArray(value), `Expected object while reading ${key}.`);
-  return Reflect.get(value, key);
-}
