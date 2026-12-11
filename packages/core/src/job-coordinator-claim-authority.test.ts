@@ -146,10 +146,12 @@ async function submit(
 }
 
 async function expectNoTerminalRecord(fixture: Awaited<ReturnType<typeof coordinator>>, jobId: string): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  // Wait for the lease to go by a wall-clock deadline, not a poll count: release follows machine load.
+  const deadline = Date.now() + 30_000;
+  for (;;) {
     const leases = await inWorkspace(fixture.root, async () => await fixture.leases.readLiveLeases());
-    if (leases.length === 0) break;
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    if (leases.length === 0 || Date.now() >= deadline) break;
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
   await expect(inWorkspace(fixture.root, async () => await fixture.jobs.jobView().get({ jobId, callerId: CALLER_ID })))
     .resolves.toEqual({ ok: false, code: "job_unknown" });

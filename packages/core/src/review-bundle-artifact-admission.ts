@@ -21,6 +21,7 @@ import type {
   ReviewBundleReceiptEntry,
   WriteReviewBundleInput
 } from "./review-bundle-types";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 /** Receipt data may describe at most this many artifact attributions in one bundle. */
 export const MAX_REVIEW_BUNDLE_CANDIDATE_ATTRIBUTIONS = 1024;
@@ -302,7 +303,7 @@ function isPathInsideOrEqual(parent: string, candidate: string): boolean {
 }
 
 function safeToken(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "artifact";
+  return trimEdgeRuns(value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-"), "-") || "artifact";
 }
 
 function safeFileName(value: string): string {

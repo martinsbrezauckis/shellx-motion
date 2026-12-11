@@ -21,3 +21,7 @@ allowBuilds:
 
 onlyBuiltDependencies:
   - esbuild
+
+# Supply-chain setting (https://pnpm.io/supply-chain-security): a package whose publishing trust went
+# down is refused when versions are resolved. Installs from the committed lockfile are not affected.
+trustPolicy: no-downgrade

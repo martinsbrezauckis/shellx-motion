@@ -43,10 +43,12 @@
  *   - THE PIN IS NOT. An operator naming a path IS the authority. Gating it would disable the
  *     escape hatch in exactly the situation it exists for — a browser in an unusual place.
  *
- *   - {@link SYSTEM_BROWSER_CANDIDATES} IS NOT. It is a hard-coded allowlist; nobody can add an
- *     entry to it. A writable `/usr/bin` is a machine that is already lost, and a mode check there
- *     would instead produce false "no browser" reports on legitimate hosts whose uids are remapped
- *     (rootless containers).
+ *   - {@link systemBrowserCandidates} IS NOT. It is a hard-coded allowlist per platform; nobody
+ *     can add an entry to it. A writable `/usr/bin` or `C:\Program Files` is a machine that is
+ *     already lost, and a mode check there would instead produce false "no browser" reports on
+ *     legitimate hosts whose uids are remapped (rootless containers). That reasoning holds only for
+ *     a path that is absolute AND administrator-controlled on the platform it is checked on, which
+ *     is why the list is chosen per platform rather than merged (see the list's own comment).
  *
  * Existence on disk is otherwise the whole test, because it is exactly the test the launcher
  * applies. Nothing here consults PATH: a bare command name that PATH can resolve but
@@ -70,21 +72,46 @@ export type { MotionBrowserCacheRefusal } from "./playwright-browser-cache";
 export const MOTION_BROWSER_OVERRIDE_ENV_VAR = "SHELLX_MOTION_BROWSER";
 
 /**
- * Well-known install locations, checked after an override and after Playwright's cache.
+ * Well-known install locations, checked after an override and after Playwright's cache — ONLY the
+ * ones for the platform Motion is running on.
  *
- * Every entry is absolute. That is load-bearing: {@link resolveMotionBrowserExecutable} falls back
- * to the first absolute candidate when nothing exists, so that the readiness probe always has a
- * target whose spawn is guaranteed to fail rather than one PATH might quietly satisfy.
+ * One merged list was a planting route. On Windows a POSIX path is not absent but re-rooted:
+ * `/usr/bin/google-chrome` resolves against the current drive as `C:\usr\bin\google-chrome`,
+ * and a standard Windows account may create folders at a drive root, so another local user could
+ * plant the "browser" that `doctor` and every render then run as you — ahead of a real Chrome in
+ * Program Files, because the POSIX entries came first. On Linux and macOS the reverse held:
+ * `C:\Program Files\...` is a RELATIVE name there, resolved against whatever directory Motion was
+ * started in. Each list below therefore holds only paths that are absolute and administrator-
+ * controlled on its own platform.
+ *
+ * Every entry is absolute on its platform. That is load-bearing: {@link resolveMotionBrowserExecutable}
+ * falls back to the first absolute candidate when nothing exists, so that the readiness probe always
+ * has a target whose spawn is guaranteed to fail rather than one PATH might quietly satisfy.
+ *
+ * Windows lists only the machine-wide Chrome folders. A per-user Chrome lives under the profile's
+ * AppData, whose access control this runtime cannot verify (the same reason the Playwright cache is
+ * refused there); such a browser is used only through an explicit `SHELLX_MOTION_BROWSER` pin.
  */
-const SYSTEM_BROWSER_CANDIDATES: readonly string[] = [
+const LINUX_SYSTEM_BROWSER_CANDIDATES: readonly string[] = [
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
+  "/usr/bin/chromium-browser"
+];
+const MACOS_SYSTEM_BROWSER_CANDIDATES: readonly string[] = [
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+  "/Applications/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
+];
+const WINDOWS_SYSTEM_BROWSER_CANDIDATES: readonly string[] = [
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"
 ];
+
+/** The well-known system installs Motion checks on `platform` (default: this one). */
+export function systemBrowserCandidates(platform: NodeJS.Platform = process.platform): readonly string[] {
+  if (platform === "win32") return WINDOWS_SYSTEM_BROWSER_CANDIDATES;
+  if (platform === "darwin") return MACOS_SYSTEM_BROWSER_CANDIDATES;
+  return LINUX_SYSTEM_BROWSER_CANDIDATES;
+}
 
 /** What `SHELLX_MOTION_BROWSER` currently means. */
 type BrowserOverride =
@@ -163,7 +190,7 @@ export function browserExecutableCandidates(): string[] {
   return [
     ...(override.kind === "usable" ? [override.executable] : []),
     ...scanPlaywrightBrowserCache().candidates,
-    ...SYSTEM_BROWSER_CANDIDATES
+    ...systemBrowserCandidates()
   ];
 }
 
@@ -237,11 +264,11 @@ export function resolveMotionBrowserExecutable(): MotionBrowserExecutableLocatio
   const candidates: Array<{ executable: string; autoDiscoveredCache?: true }> = [
     ...(override.kind === "usable" ? [{ executable: override.executable }] : []),
     ...cacheCandidates.map((executable) => ({ executable, autoDiscoveredCache: true as const })),
-    ...SYSTEM_BROWSER_CANDIDATES.map((executable) => ({ executable }))
+    ...systemBrowserCandidates().map((executable) => ({ executable }))
   ];
   const selected = candidates.find((candidate) => isUsableExecutable(candidate.executable))
     ?? candidates.find((candidate) => isAbsolute(candidate.executable))
-    ?? { executable: SYSTEM_BROWSER_CANDIDATES[0] };
+    ?? { executable: systemBrowserCandidates()[0]! };
   return {
     executable: selected.executable,
     source: override.kind === "usable" && selected.executable === override.executable ? "override" : "path",

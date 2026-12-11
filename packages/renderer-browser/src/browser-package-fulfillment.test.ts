@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { hashBuffer, loadMotionPackageFromAdmittedFiles } from "@shellx-motion/core";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "@shellx-motion/core/internal/trusted-host-workspace";
+import { withTestWorkspace } from "./test-support/test-workspace";
 import { createBrowserPackageFulfillment } from "./browser-package-fulfillment";
 import { buildGeneratedMotionHtml } from "./index";
 
@@ -18,8 +18,7 @@ describe("browser package fulfillment", () => {
     roots.push(root);
     const entry = join(root, "card.html");
     await writeFile(entry, "<main>verified</main>", "utf8");
-    const anchor = await createTrustedWorkspaceAnchor(root);
-    await withTrustedWorkspaceAnchor(anchor, async () => {
+    await withTestWorkspace(root, async () => {
       const fulfillment = await createBrowserPackageFulfillment(root);
       const first = await fulfillment.readPath(entry, "entry");
       first.bytes.fill(0);

@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { createOwnedUnixProcessGroup } from "@shellx-motion/core";
 import {
@@ -14,10 +14,14 @@ import {
 
 describe("pre-contained GPU final browser launcher", () => {
   it("uses an isolated loopback profile and rejects malformed DevTools endpoints", () => {
-    expect(gpuFinalBrowserArgs("/safe/gpu-profile", "linux")).toEqual(expect.arrayContaining([
-      "--headless=new", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", "--user-data-dir=/safe/gpu-profile"
+    // The launcher only accepts a path that `resolve` leaves unchanged, which is a drive-qualified
+    // path on Windows. Build the fixtures from the host's own absolute form.
+    const safeRoot = resolve("/safe");
+    const profile = join(safeRoot, "gpu-profile");
+    expect(gpuFinalBrowserArgs(profile, "linux")).toEqual(expect.arrayContaining([
+      "--headless=new", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0", `--user-data-dir=${profile}`
     ]));
-    expect(gpuFinalPosixSpawnOptions("/safe")).toEqual({ cwd: "/safe", detached: true, stdio: "ignore", windowsHide: true });
+    expect(gpuFinalPosixSpawnOptions(safeRoot)).toEqual({ cwd: safeRoot, detached: true, stdio: "ignore", windowsHide: true });
     expect(parseGpuDevToolsActivePort("9222\n/devtools/browser/abc-123\n")).toBe("ws://127.0.0.1:9222/devtools/browser/abc-123");
     expect(parseGpuDevToolsActivePort("9222\nws://external.invalid\n")).toBeNull();
   });

@@ -8,7 +8,7 @@ import { parseStoredMotionJobRecord } from "./job-record-read";
 import { MotionJobRegistry, type MotionJobRecord } from "./job-registry";
 import { motionJobRecordFileName } from "./job-registry-storage";
 import { MotionJobView } from "./job-view";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const roots: string[] = [];
 const callerId = "cut:record-boundary";
@@ -125,7 +125,7 @@ describe("durable terminal job-record boundary", () => {
     const historical = terminalRecord("cut:historical-projection", "failed") as unknown as MotionJobRecord;
     const hostile = terminalRecord("cut:hostile-projection") as unknown as MotionJobRecord;
 
-    await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), async () => {
+    await withTestWorkspace(root, async () => {
       await records.record(historical);
       await records.record(hostile);
       await writeFile(
@@ -154,7 +154,7 @@ describe("durable terminal job-record boundary", () => {
     const view = new MotionJobView({ leases, records });
     const omissions: ReadonlyArray<ReadonlyArray<"callerId" | "warnings">> = [["callerId"], ["warnings"], ["callerId", "warnings"]];
 
-    await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), async () => {
+    await withTestWorkspace(root, async () => {
       for (const [index, omitted] of omissions.entries()) {
         const jobId = `cut:legacy-projection-${index}`;
         const expectedCallerId = omitted.includes("callerId") ? UNATTRIBUTED_CALLER_ID : callerId;

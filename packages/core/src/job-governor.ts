@@ -17,7 +17,7 @@ import {
   validateRuntimeSandboxEvidence,
   type LocalMotionRuntimeSandboxEvidence,
 } from "./runtime-sandbox-evidence";
-import { resolveWindowsSystemExecutable } from "./windows-system-executable";
+import { windowsProcessInventoryRows } from "./windows-process-inventory";
 
 export type {
   ChromiumRuntimeSandboxEvidence,
@@ -823,18 +823,7 @@ async function psProcessTreeRssBytes(rootPid: number): Promise<number> {
 }
 
 async function windowsProcessTreeRssBytes(pid: number): Promise<number> {
-  const script = [
-    "$ErrorActionPreference='Stop'",
-    "$rows=Get-CimInstance Win32_Process | Select-Object @{n='pid';e={[int64]$_.ProcessId}},@{n='parentPid';e={[int64]$_.ParentProcessId}},@{n='rssBytes';e={[int64]$_.WorkingSetSize}}",
-    "@($rows) | ConvertTo-Json -Compress"
-  ].join("; ");
-  const { stdout } = await execFileAsync(resolveWindowsSystemExecutable("powershell"), ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script], {
-    encoding: "utf8",
-    timeout: 10_000,
-    maxBuffer: 4 * MIB
-  });
-  const parsed = JSON.parse(stdout.replace(/^\uFEFF/, "").trim());
-  return sumBoundedProcessTreeRss(Array.isArray(parsed) ? parsed : [parsed], pid);
+  return sumBoundedProcessTreeRss(await windowsProcessInventoryRows(), pid);
 }
 
 /** Sum one root and all descendants without accepting an unbounded host process inventory. */

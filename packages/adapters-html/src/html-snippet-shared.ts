@@ -1,5 +1,5 @@
 import { extname, posix, resolve, sep } from "node:path";
-import { replaceMarkupTags } from "@shellx-motion/core";
+import { replaceMarkupTags, trimEdgeRuns } from "@shellx-motion/core";
 import {
   IMAGE_ASSET_EXTENSIONS,
   MAX_HTML_SNIPPET_BYTES,
@@ -176,7 +176,7 @@ export function collapseWhitespace(input: string): string {
 }
 
 export function slugId(value: string): string {
-  const slug = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return slug || "untitled";
 }
 

@@ -10,6 +10,7 @@ import {
   type NetworkAddressResolver,
   type ResolvedNetworkAddress
 } from "./network-policy";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export type SourceImportKind = "article" | "repo" | "text" | "svg";
 
@@ -659,7 +660,7 @@ function sourceHostLabel(rawUrl: string): string {
 }
 
 function slugId(value: string): string {
-  const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = trimEdgeRuns(value.toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return slug || "source";
 }
 

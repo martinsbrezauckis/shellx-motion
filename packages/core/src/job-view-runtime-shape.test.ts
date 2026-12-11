@@ -8,7 +8,7 @@ import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry } from "./job-registry";
 import { JOB_STATUS_CONTRACT } from "./generated/job-status";
 import { MotionHostJob } from "./host-job";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 import { MotionJobView, type MotionJobStatus } from "./job-view";
 
 const tempRoots: string[] = [];
@@ -39,7 +39,7 @@ describe("MotionJobView public runtime shape", () => {
     const records = new MotionJobRegistry({ recordRoot: join(root, "records"), now: () => now });
     const view = new MotionJobView({ leases, records });
 
-    await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), async () => {
+    await withTestWorkspace(root, async () => {
       const job = await MotionHostJob.begin({
         jobId, callerId, lane: "ffmpeg", frameLane: "gpu", operation: "render.final", planFingerprint,
         lineage: { priorJobId: "cut:prior-status-shape", priorReceiptId: "receipt-prior-status-shape", retryAttempt: 1 },
@@ -83,7 +83,7 @@ describe("MotionJobView public runtime shape", () => {
     const records = new MotionJobRegistry({ recordRoot: join(root, "records") });
     const view = new MotionJobView({ leases, records });
 
-    await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), async () => {
+    await withTestWorkspace(root, async () => {
       const committedPlanFingerprint = "a".repeat(64);
       const job = await MotionHostJob.begin({
         jobId: "cut:status-committed", callerId, lane: "ffmpeg", operation: "render.final", planFingerprint: committedPlanFingerprint, leases, records

@@ -7,7 +7,7 @@ import { expect, test } from "vitest";
 
 const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const workflowFiles = ["verify.yml", "host-verify.yml", "dependency-review.yml", "codeql.yml", "sbom.yml"];
-const currentPin = "37f2634a92ba38a0926ef79a0748ac8ae7d95ab2";
+const currentPin = "819595899d1cfe1cc8699600736abce75d59edb3";
 const oldPin = "d1ba80a13dd99fba24a470575428917156a28b43";
 
 function fixture() {
@@ -24,7 +24,7 @@ function fixture() {
     codeql: join(root, ".github/workflows/codeql.yml") };
 }
 
-test("CI contract admits the reviewed CodeQL 4.37.8 init and analyze SHA", () => {
+test("CI contract admits the reviewed CodeQL 4.39.6 init and analyze SHA", () => {
   const { root, contract } = fixture();
   try {
     const output = execFileSync(process.execPath, [contract], { encoding: "utf8" });

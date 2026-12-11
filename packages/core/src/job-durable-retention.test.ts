@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { MotionJobEventStore } from "./job-event-store";
 import { JOB_RECORD_RETENTION_COUNT, JOB_RECORD_RETENTION_MS, MotionJobRegistry, type MotionJobRecord } from "./job-registry";
 import { motionJobRecordFileName, readMotionJobRecord, writeMotionJobRecord } from "./job-registry-storage";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 import { MotionRenderAdmissionStore } from "./render-admission-store";
 import { createMotionRenderPlan, type MotionRenderPlan } from "./render-plan";
 import { MotionRenderPlanStore, motionRenderPlanBindingFileName } from "./render-plan-store";
@@ -20,7 +20,7 @@ async function fixture() {
   const root = await mkdtemp(join(process.cwd(), ".scratch-durable-retention-"));
   roots.push(root);
   const records = new MotionJobRegistry({ recordRoot: join(root, "records"), now: () => NOW });
-  const trusted = async <T>(operation: () => Promise<T>) => await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
+  const trusted = async <T>(operation: () => Promise<T>) => await withTestWorkspace(root, operation);
   return { root, records, trusted };
 }
 

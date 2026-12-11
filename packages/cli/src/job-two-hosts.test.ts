@@ -76,8 +76,15 @@ async function workspace() {
   return { root, view, spawnHost, leases: new MotionJobLeaseDirectory({ leaseRoot }) };
 }
 
+/**
+ * The waits below are bounded by a wall-clock deadline, not a number of polls: a freshly spawned host
+ * is a whole tsx process, and how long it takes to start follows machine load, not the poll count.
+ */
+const HOST_WAIT_MS = 30_000;
+
 async function waitForReady(path: string): Promise<void> {
-  for (let attempt = 0; attempt < 400; attempt += 1) {
+  const deadline = Date.now() + HOST_WAIT_MS;
+  while (Date.now() < deadline) {
     try {
       await access(path);
       return;
@@ -101,7 +108,8 @@ async function waitFor(
   callerId: string,
   lifecycle: "pending" | "running"
 ): Promise<void> {
-  for (let attempt = 0; attempt < 400; attempt += 1) {
+  const deadline = Date.now() + HOST_WAIT_MS;
+  while (Date.now() < deadline) {
     const answer = await view.get({ jobId, callerId });
     if (answer.ok && answer.job.lifecycle === lifecycle) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
@@ -235,7 +243,9 @@ describe("the connector path Cut drives", () => {
     // Own-caller visibility WHILE the render runs — the assertion that was failing.
     let liveStates: string[] = [];
     let sawLive = false;
-    for (let attempt = 0; attempt < 400 && !sawLive; attempt += 1) {
+    // The same nominal budget the old poll count gave (400 x 250 ms), now independent of poll cost.
+    const liveDeadline = Date.now() + 100_000;
+    while (!sawLive && Date.now() < liveDeadline) {
       const answer = await view.get({ jobId, callerId: caller });
       if (answer.ok) {
         liveStates.push(answer.job.state);

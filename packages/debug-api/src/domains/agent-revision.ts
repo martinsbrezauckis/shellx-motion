@@ -3,7 +3,8 @@ import {
   createAgentRevisionPlan,
   hashBuffer,
   type AgentRevisionContactSheetEvidence,
-  type OperationReceipt
+  type OperationReceipt,
+  trimEdgeRuns
 } from "@shellx-motion/core";
 import type { MotionDebugCommand, MotionDebugResult } from "../command-registry.js";
 import { objectArg, stringArg } from "./args.js";
@@ -225,7 +226,7 @@ function revisionPlanReceipt(plan: ReturnType<typeof createAgentRevisionPlan>, q
 }
 
 function safeFileToken(value: string): string {
-  return value.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "revision";
+  return trimEdgeRuns(value.replace(/[^a-z0-9._-]+/gi, "-"), "-") || "revision";
 }
 
 function invalidArgs(message: string): MotionDebugResult {

@@ -8,7 +8,7 @@ import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry, type MotionJobRecord } from "./job-registry";
 import { MotionJobView } from "./job-view";
 import { MotionHostJob } from "./host-job";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const tempRoots: string[] = [];
 const NOW = Date.now();
@@ -228,7 +228,7 @@ async function stores() {
 }
 
 async function inJobWorkspace<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
+  return await withTestWorkspace(root, operation);
 }
 
 function endedRecord(overrides: Partial<MotionJobRecord> & Pick<MotionJobRecord, "jobId">): MotionJobRecord {

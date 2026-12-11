@@ -29,6 +29,10 @@ export function showWorkbenchPath(display, path, emptyLabel = "No location selec
     display.textContent = emptyLabel;
     return;
   }
-  const parts = selected.replace(/[\\/]+$/, "").split(/[\\/]/);
+  // Strip trailing separators with an index scan. The regex `/[\\/]+$/` is quadratic on a long
+  // interior run of separators (CodeQL js/polynomial-redos); this static script cannot import core.
+  let end = selected.length;
+  while (end > 0 && (selected[end - 1] === "/" || selected[end - 1] === "\\")) end -= 1;
+  const parts = selected.slice(0, end).split(/[\\/]/);
   display.textContent = selectedLabel || parts.at(-1) || selected;
 }

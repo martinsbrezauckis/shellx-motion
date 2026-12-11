@@ -6,7 +6,7 @@ import {
   motionRenderAdmissionFileName,
   MotionRenderAdmissionStore
 } from "./render-admission-store";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true }))); });
@@ -18,7 +18,7 @@ async function store(): Promise<{ root: string; admissions: MotionRenderAdmissio
 }
 
 async function trusted<T>(operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(process.cwd()), operation);
+  return await withTestWorkspace(process.cwd(), operation);
 }
 
 const identity = { callerId: "cut:workspace-a", jobId: "cut:render-1" };
@@ -27,7 +27,7 @@ const fingerprint = "a".repeat(64);
 describe("MotionRenderAdmissionStore", () => {
   it("uses the governed coordinator root when one is configured", () => {
     expect(defaultMotionRenderAdmissionRoot({ SHELLX_MOTION_JOB_COORDINATOR_ROOT: "/host/coordinator" }))
-      .toBe("/host/coordinator/render-admissions");
+      .toBe(join("/host/coordinator", "render-admissions")); // the default root is joined with the host's separator
   });
 
   it("atomically retains only the exact admission class replay", async () => {

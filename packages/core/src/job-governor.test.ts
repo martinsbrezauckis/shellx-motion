@@ -1,7 +1,7 @@
 import { lstat, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionHostJob, runInMotionHostJob } from "./host-job";
 import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
@@ -26,11 +26,29 @@ const POLICY: LocalMotionJobPolicy = {
   rssPollIntervalMs: 25,
 };
 
+/**
+ * POLICY for tests that do not measure a time budget. Windows re-checks route ACLs on every lease
+ * operation, so admission, a lease read, or another job's admission while one waits on a gate can
+ * outlast one second; that must not surface as a spurious queue or wall-clock failure.
+ */
+const UNHURRIED: LocalMotionJobPolicy = { ...POLICY, maxQueueWaitMs: 30_000, maxWallClockMs: 30_000 };
+
 describe("local Motion job governor", () => {
   const tempRoots: string[] = [];
-  // Governors built without explicit stores use the per-user runtime directory, which
-  // scripts/public/vitest-setup-job-stores.ts redirects into a temp root for the whole run.
+  const workerLeaseRoot = process.env.SHELLX_MOTION_LEASE_ROOT;
+  // Governors built without explicit stores read the lease root from the environment, which
+  // scripts/public/vitest-setup-job-stores.ts points at one root per worker. Every test gets its own
+  // instead: with a shared root, a job still held by an earlier test (a failed assertion skips its
+  // release) occupied the machine-wide slot of every later test, which then failed with a queue
+  // timeout. Seen on Windows, where the first such failure cascaded into seventeen.
+  beforeEach(async () => {
+    const root = await mkdtemp(join(tmpdir(), "shellx-motion-governor-test-"));
+    tempRoots.push(root);
+    process.env.SHELLX_MOTION_LEASE_ROOT = join(root, "leases");
+  });
   afterEach(async () => {
+    if (workerLeaseRoot === undefined) delete process.env.SHELLX_MOTION_LEASE_ROOT;
+    else process.env.SHELLX_MOTION_LEASE_ROOT = workerLeaseRoot;
     await Promise.all(tempRoots.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
@@ -51,7 +69,7 @@ describe("local Motion job governor", () => {
     const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
     const firstStarted = new Promise<void>((resolve) => { reportFirstStarted = resolve; });
     const started: string[] = [];
-    const governor = new LocalMotionJobGovernor(POLICY, { freeScratchBytes: async () => 1_000 });
+    const governor = new LocalMotionJobGovernor(UNHURRIED, { freeScratchBytes: async () => 1_000 });
     const first = governor.run({ lane: "ffmpeg", operation: "render.final", scratchRoot: ".scratch/test" }, async () => {
       started.push("first");
       reportFirstStarted();
@@ -63,9 +81,13 @@ describe("local Motion job governor", () => {
       started.push("second");
       return 2;
     });
-    await expect.poll(() => governor.snapshot(), { timeout: 1_000 }).toMatchObject({ activeJobs: 1, queuedJobs: 1 });
-    expect(started).toEqual(["first"]);
-    releaseFirst();
+    try {
+      // The second job announces its lease before it joins the queue, which is slow on Windows.
+      await expect.poll(() => governor.snapshot(), { timeout: 30_000 }).toMatchObject({ activeJobs: 1, queuedJobs: 1 });
+      expect(started).toEqual(["first"]);
+    } finally {
+      releaseFirst();
+    }
     expect((await first).value).toBe(1);
     const secondResult = await second;
     expect(secondResult.value).toBe(2);
@@ -159,15 +181,18 @@ describe("local Motion job governor", () => {
     let reportFirstStarted!: () => void;
     const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
     const firstStarted = new Promise<void>((resolve) => { reportFirstStarted = resolve; });
-    const governor = new LocalMotionJobGovernor({ ...POLICY, maxConcurrentJobs: 2 }, { freeScratchBytes: async () => 180 });
+    const governor = new LocalMotionJobGovernor({ ...UNHURRIED, maxConcurrentJobs: 2 }, { freeScratchBytes: async () => 180 });
     const first = governor.run({ lane: "ffmpeg", operation: "render.first", scratchRoot: ".scratch/one" }, async () => {
       reportFirstStarted();
       return firstGate;
     });
     await firstStarted;
-    await expect(governor.run({ lane: "browser", operation: "render.second", scratchRoot: ".scratch/two" }, async () => undefined))
-      .rejects.toMatchObject({ code: "job_scratch_budget_failed", evidence: { state: "scratch_budget_failed" } });
-    releaseFirst();
+    try {
+      await expect(governor.run({ lane: "browser", operation: "render.second", scratchRoot: ".scratch/two" }, async () => undefined))
+        .rejects.toMatchObject({ code: "job_scratch_budget_failed", evidence: { state: "scratch_budget_failed" } });
+    } finally {
+      releaseFirst();
+    }
     await first;
   });
 
@@ -444,13 +469,16 @@ describe("local Motion job governor", () => {
   it("removes a cancelled queued job without consuming the next slot", async () => {
     let releaseFirst!: () => void;
     const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
-    const governor = new LocalMotionJobGovernor(POLICY, { freeScratchBytes: async () => 1_000 });
+    const governor = new LocalMotionJobGovernor(UNHURRIED, { freeScratchBytes: async () => 1_000 });
     const first = governor.run({ lane: "ffmpeg", operation: "render.final", scratchRoot: ".scratch/test" }, async () => firstGate);
     const controller = new AbortController();
     const queued = governor.run({ lane: "quality", operation: "quality.check", scratchRoot: ".scratch/test", signal: controller.signal }, async () => undefined);
     controller.abort();
-    await expect(queued).rejects.toBeInstanceOf(LocalMotionJobError);
-    releaseFirst();
+    try {
+      await expect(queued).rejects.toBeInstanceOf(LocalMotionJobError);
+    } finally {
+      releaseFirst();
+    }
     await first;
     expect(governor.snapshot()).toMatchObject({ activeJobs: 0, queuedJobs: 0 });
   });
@@ -494,8 +522,10 @@ describe("local Motion job governor", () => {
       leaseRoot, pid, now: () => clock.now, isProcessAlive: (candidate) => alive.has(candidate)
     });
     const services = (pid: number) => ({ freeScratchBytes: async () => 1_000, leases: leasesFor(pid) });
-    const cutProcess = new LocalMotionJobGovernor(POLICY, services(9001));
-    const cliProcess = new LocalMotionJobGovernor(POLICY, services(9002));
+    // The second process waits for the first one's release, which takes longer than POLICY's one
+    // second queue budget on a slow filesystem.
+    const cutProcess = new LocalMotionJobGovernor(UNHURRIED, services(9001));
+    const cliProcess = new LocalMotionJobGovernor(UNHURRIED, services(9002));
 
     let releaseFirst!: () => void;
     let reportStarted!: () => void;
@@ -513,12 +543,14 @@ describe("local Motion job governor", () => {
     const second = cliProcess.run({ lane: "ffmpeg", operation: "render.final", scratchRoot: ".scratch/test" }, async () => {
       started.push("cli");
     });
-    // Give the second process room to admit itself if the cap were still process-local.
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    expect(started).toEqual(["cut"]);
-    expect(cliProcess.snapshot()).toMatchObject({ machineWide: true });
-
-    releaseFirst();
+    try {
+      // Give the second process room to admit itself if the cap were still process-local.
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(started).toEqual(["cut"]);
+      expect(cliProcess.snapshot()).toMatchObject({ machineWide: true });
+    } finally {
+      releaseFirst();
+    }
     await first;
     await second;
     expect(started).toEqual(["cut", "cli"]);
@@ -538,7 +570,8 @@ describe("local Motion job governor", () => {
     const leaseRoot = join(await mkdtemp(join(tmpdir(), "shellx-motion-governor-caller-")), "leases");
     tempRoots.push(leaseRoot);
     const leases = new MotionJobLeaseDirectory({ leaseRoot, pid: 7001, isProcessAlive: () => true });
-    const governor = new LocalMotionJobGovernor(POLICY, { freeScratchBytes: async () => 1_000, leases });
+    // The operation reads the lease directory, which can outlast POLICY's one-second budget on Windows.
+    const governor = new LocalMotionJobGovernor(UNHURRIED, { freeScratchBytes: async () => 1_000, leases });
 
     let observed: string[] = [];
     await governor.run(
@@ -553,7 +586,7 @@ describe("local Motion job governor", () => {
     const leaseRoot = join(await mkdtemp(join(tmpdir(), "shellx-motion-governor-anon-")), "leases");
     tempRoots.push(leaseRoot);
     const leases = new MotionJobLeaseDirectory({ leaseRoot, pid: 7002, isProcessAlive: () => true });
-    const governor = new LocalMotionJobGovernor(POLICY, { freeScratchBytes: async () => 1_000, leases });
+    const governor = new LocalMotionJobGovernor(UNHURRIED, { freeScratchBytes: async () => 1_000, leases });
 
     let observed: string[] = [];
     await governor.run(

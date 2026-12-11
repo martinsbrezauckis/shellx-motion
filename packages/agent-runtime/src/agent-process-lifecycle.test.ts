@@ -50,15 +50,17 @@ describe("agent process lifecycle", () => {
   }, 45_000);
 });
 
+/** Wall-clock bound, not a poll count: how long a contained process takes to die follows machine load. */
 async function expectProcessToExit(pid: number): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
     try {
       process.kill(pid, 0);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
       throw error;
     }
+    if (Date.now() >= deadline) throw new Error(`Agent descendant ${pid} remained alive after contained termination.`);
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 20));
   }
-  throw new Error(`Agent descendant ${pid} remained alive after contained termination.`);
 }

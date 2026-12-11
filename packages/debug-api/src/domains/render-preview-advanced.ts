@@ -6,7 +6,8 @@ import {
   motionDensityWarnings,
   type MotionPackage,
   type OperationReceipt,
-  type ReceiptArtifact
+  type ReceiptArtifact,
+  trimEdgeRuns
 } from "@shellx-motion/core";
 import { join } from "node:path";
 import type { MotionDebugCommand, MotionDebugResult } from "../command-registry.js";
@@ -273,7 +274,7 @@ function stripFrameTimestampMs(index: number, count: number, startMs: number, en
 }
 
 function safeFileToken(value: string): string {
-  return value.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "preview";
+  return trimEdgeRuns(value.replace(/[^a-zA-Z0-9._-]+/g, "-"), "-") || "preview";
 }
 
 function invalidArgs(message: string): MotionDebugResult {

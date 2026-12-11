@@ -37,15 +37,19 @@ async function coordinator() {
   return { eventsRoot, jobs };
 }
 
+/** Wait for a terminal state by a wall-clock deadline, not a poll count: settling follows machine load. */
 async function terminal(
-  jobs: MotionJobCoordinator, jobId: string, callerId: string, state: "succeeded" | "failed"
+  jobs: MotionJobCoordinator, jobId: string, callerId: string, state: "succeeded" | "failed", timeoutMs = 30_000
 ) {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
     const status = await jobs.jobView().get({ jobId, callerId });
     if (status.ok && status.job.state === state) return status;
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out after ${timeoutMs} ms waiting for committed-failure terminal state; last answer: ${JSON.stringify(status)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error("Timed out waiting for committed-failure terminal state.");
 }
 
 async function settleSuccessfulJob(jobs: MotionJobCoordinator, jobId: string, callerId: string): Promise<void> {

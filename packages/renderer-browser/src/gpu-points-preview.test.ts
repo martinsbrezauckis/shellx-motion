@@ -10,7 +10,7 @@ import { createGpuPreviewSession, createGpuPointsPreviewSession, renderMotionGpu
 import { createGpuFrameRenderSession, DEFAULT_GPU_FRAME_OPERATION_TIMEOUT_MS, type GpuFrameRenderSessionOpenResult } from "./gpu-frame-renderer";
 import type { GpuRuntimeEvidence } from "./gpu-runtime-types";
 import type { GpuPreviewVideoFrameProvider } from "./gpu-preview-video-frame-provider";
-
+import { waitUntilStarted } from "./test-support/started-or-settled";
 const fixtureRoot = fileURLToPath(new URL("../../../fixtures/packages/gpu-points-preview", import.meta.url));
 
 describe("GPU preview output and input snapshot", () => {
@@ -321,10 +321,10 @@ describe("GPU preview output and input snapshot", () => {
     const root = await mkdtemp(join(tmpdir(), "shellx-motion-gpu-delayed-video-"));
     const pkg = generalScenePackage(root, [{ id: "clip", type: "video", assetRef: "assets/clip.mp4", startMs: 0, durationMs: 1_000 }]);
     const provider = exactPreviewProvider([]);
-    let entered: (() => void) | undefined;
+    let markEntered!: () => void; const entered = new Promise<void>((resolveEntered) => { markEntered = resolveEntered; });
     let providerClosed = 0;
     provider.framesFor = async (_requests, signal) => await new Promise((_, reject) => {
-      entered = () => undefined;
+      markEntered();
       signal.addEventListener("abort", () => reject(new Error("provider cancelled")), { once: true });
     });
     provider.close = async () => { providerClosed += 1; return { closed: true, releasedFrames: 0, releasedSources: 1, privateScratchReleased: true }; };
@@ -332,7 +332,7 @@ describe("GPU preview output and input snapshot", () => {
     const session = createGpuPreviewSession(pkg, { openVideoProvider: async () => provider, openRuntime: async () => { runtimeOpened = true; return await fakeGpuRuntime(); } });
     try {
       const pending = session.renderFrame({ atMs: 0, outDir: join(root, "out") });
-      await vi.waitFor(() => expect(entered).toBeTypeOf("function"));
+      await waitUntilStarted(entered, pending, "renderFrame"); // no fixed poll: one output admission can outlast 1 s on a slow host
       const cleanup = await session.close();
       const result = await pending;
       expect(result.ok).toBe(false);

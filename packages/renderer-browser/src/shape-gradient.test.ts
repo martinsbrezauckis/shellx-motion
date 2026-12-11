@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { inspectPngFileRegion, loadMotionPackage } from "@shellx-motion/core";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "@shellx-motion/core/internal/trusted-host-workspace";
+import { withTestWorkspace } from "./test-support/test-workspace";
 import { renderMotionBrowserFrame } from "./index";
 
 const tempDirs: string[] = [];
@@ -78,13 +78,14 @@ async function patchLuma(path: string, x: number, y: number): Promise<number> {
 }
 
 async function renderShape(shape: string, gradient: unknown): Promise<string> {
-  // A host-selected workspace anchor lets the test exercise the same stable-file authority path
-  // as production without assuming the OS root directory belongs to the test principal.
+  // A host-selected workspace (a trusted anchor on POSIX, the full DACL route on Windows) lets the
+  // test exercise the same stable-file authority path as production without assuming the OS root
+  // directory belongs to the test principal.
   const workspace = await mkdtemp(join(tmpdir(), "shellx-motion-gradient-workspace-"));
   tempDirs.push(workspace);
   const packageRoot = await shapePackage(shape, gradient, workspace);
   const outDir = await mkdtemp(join(workspace, "out-"));
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(workspace), async () => {
+  return await withTestWorkspace(workspace, async () => {
     const pkg = await loadMotionPackage(packageRoot);
     const result = await renderMotionBrowserFrame(pkg, { atMs: 0, outDir });
     if (!result.ok) throw new Error("gradient probe render failed");

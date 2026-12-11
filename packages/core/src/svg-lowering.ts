@@ -2,6 +2,7 @@ import { diagnoseAdapterImport, type AdapterDiagnosticInput, type AdapterDiagnos
 import { hashBuffer } from "./receipts";
 import { validateMotionPathData } from "./path-contract";
 import type { MotionDocument, MotionLayer, OperationReceipt } from "./types";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 const MAX_SVG_BYTES = 16 * 1024 * 1024;
 const MAX_SVG_NODES = 10_000;
@@ -298,7 +299,7 @@ function svgStrokeLinecap(value: string | undefined): "butt" | "round" | "square
 }
 
 function uniqueSvgLayerId(value: string | undefined, index: number, seen: Set<string>): string {
-  const normalized = value?.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 96) || `svg-path-${index + 1}`;
+  const normalized = trimEdgeRuns(value?.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-") ?? "", "-").slice(0, 96) || `svg-path-${index + 1}`;
   if (seen.has(normalized)) throw new Error(`SVG lowering produced duplicate Motion layer id ${normalized}.`);
   seen.add(normalized);
   return normalized;

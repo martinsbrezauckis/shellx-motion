@@ -8,6 +8,7 @@ import {
   type OperationReceipt,
   type PackageManifest,
   compareCodeUnits,
+  trimEdgeRuns,
 } from "@shellx-motion/core";
 import {
   publishScriptedMotionPackage,
@@ -1113,7 +1114,7 @@ function hashCanonical(value: unknown): string {
 }
 
 function slugId(value: string): string {
-  const slug = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return slug || "untitled";
 }
 

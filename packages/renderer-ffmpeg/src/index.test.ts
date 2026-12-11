@@ -3104,17 +3104,19 @@ async function listNodeProcessArgs(script: string): Promise<string[]> {
   }
 }
 
+/** Wall-clock bound, not a poll count: how long a cancelled process takes to die follows machine load. */
 async function expectProcessToExit(pid: number): Promise<void> {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
     try {
       process.kill(pid, 0);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
       throw error;
     }
+    if (Date.now() >= deadline) throw new Error(`Process ${pid} remained alive after governed cancellation.`);
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  throw new Error(`Process ${pid} remained alive after governed cancellation.`);
 }
 
 async function withExecutableEnv(

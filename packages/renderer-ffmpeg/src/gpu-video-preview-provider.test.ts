@@ -291,5 +291,14 @@ function cfrProbe(fps: number, frameCount: number, input: { rFrameRate?: string;
   return { exitCode: 0, stdout: JSON.stringify({ streams: input.extraVideo ? [video, video] : [video], format: {} }), stderr: "" };
 }
 function ok(): FfmpegProcessResult { return { exitCode: 0, stdout: "", stderr: "" }; }
-async function eventually(assertion: () => void): Promise<void> { for (let attempt = 0; attempt < 50; attempt += 1) { try { assertion(); return; } catch { await new Promise((resolve) => setTimeout(resolve, 2)); } } assertion(); }
+// Retries until a wall-clock deadline, not a poll count: background settling follows machine load.
+async function eventually(assertion: () => void, timeoutMs = 30_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try { assertion(); return; } catch (error) {
+      if (Date.now() >= deadline) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+  }
+}
 function testAuthority(path: string) { return { path, async assertCurrent() {} }; }

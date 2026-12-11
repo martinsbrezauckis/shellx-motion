@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import { chromium } from "playwright-core";
-import { comparePngBuffers, inspectPngBuffer, inspectPngRegionBuffer, LocalMotionJobGovernor, loadMotionPackage, lowerStaticLottieToMotion, lowerStaticSvgToMotion, matchRendererCapability, type LocalMotionJobPolicy, type MotionDocument } from "@shellx-motion/core";
+import { comparePngBuffers, inspectPngBuffer, inspectPngRegionBuffer, LocalMotionJobGovernor, loadMotionPackage, lowerStaticLottieToMotion, lowerStaticSvgToMotion, matchRendererCapability, systemBrowserCandidates, type LocalMotionJobPolicy, type MotionDocument } from "@shellx-motion/core";
 import {
   BROWSER_CAPABILITY,
   browserExecutableCandidates,
@@ -449,7 +449,17 @@ describe("browser renderer lane", () => {
     tempDirs.push(outDir);
     const controller = new AbortController();
     const session = await createMotionBrowserRenderSession(pkg);
-    const cancel = setTimeout(() => controller.abort(new BrowserFrameCancelledError()), 50);
+    // Abort once a frame is really in flight. A fixed 50 ms timer raced browser start-up: a slower
+    // launch (Chromium 159 on macOS) let the abort land while the batch still waited for admission,
+    // which cancels correctly but through the job queue rather than the in-flight frame path.
+    let stopWatching = false;
+    const cancel = (async () => {
+      const deadline = Date.now() + 30_000;
+      while (!stopWatching && session.metrics.activeFrames === 0 && Date.now() < deadline) {
+        await new Promise((resolveDelay) => setTimeout(resolveDelay, 5));
+      }
+      if (!stopWatching) controller.abort(new BrowserFrameCancelledError());
+    })();
     try {
       await expect(session.renderFrames(
         [0, 250].map((atMs, index) => ({
@@ -464,7 +474,8 @@ describe("browser renderer lane", () => {
         { maxConcurrency: 2, signal: controller.signal }
       )).rejects.toBeInstanceOf(BrowserFrameCancelledError);
     } finally {
-      clearTimeout(cancel);
+      stopWatching = true;
+      await cancel;
       await session.close();
     }
     expect(session.metrics.activeFrames).toBe(0);
@@ -3183,7 +3194,9 @@ describe("browser renderer lane", () => {
           return;
         }
         expect(candidates[1]).toBe(cachedChromium);
-        expect(candidates.indexOf("/usr/bin/google-chrome")).toBeGreaterThan(1);
+        // System installs come after the pin and the cache. Which ones exist depends on the platform
+        // (core's systemBrowserCandidates), so compare against this platform's first entry.
+        expect(candidates.indexOf(systemBrowserCandidates()[0]!)).toBeGreaterThan(1);
       }
     );
   });

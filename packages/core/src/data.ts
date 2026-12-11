@@ -19,6 +19,7 @@ import { interpolateMotionDataJson, interpolateMotionDataString } from "./data-i
 import { assertBoundedMotionDataRowsJsonText } from "./data-json-row-scan";
 import { applyChartCompositionRecipe } from "./chart-composition-recipe";
 import type { MotionDocument, MotionLayer, MotionPackage, PackageManifest } from "./types";
+import { trimEdgeRuns } from "./trim-edge-runs";
 export {
   MAX_BATCH_QUALITY_ROWS,
   MAX_MOTION_DATA_ROWS_BYTES,
@@ -399,7 +400,7 @@ function applyMotionRowOverrides(motion: MotionDocument, row: Record<string, unk
 }
 
 function slugId(value: string): string {
-  const slug = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return slug || "row";
 }
 

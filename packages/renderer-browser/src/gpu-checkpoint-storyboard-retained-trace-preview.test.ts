@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { acquireDerivedOutputPublication, type DerivedOutputPublication, type MotionPackage } from "@shellx-motion/core";
 import { compileCheckpointStoryboardRetainedTraceProfilePlan } from "@shellx-motion/core/internal/checkpoint-storyboard-retained-trace-profile";
 import { createCheckpointStoryboard, createTransitionRecipe } from "@shellx-motion/core/internal/checkpoint-storyboard-relation-profile";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "@shellx-motion/core/internal/trusted-host-workspace";
+import { withTestWorkspace } from "./test-support/test-workspace";
 import { describe, expect, it, vi } from "vitest";
 
 const browserRuntime = vi.hoisted(() => ({ open: vi.fn() }));
@@ -138,7 +138,7 @@ describe("host-owned Browser retained-trace preview executor", () => {
 });
 
 async function mintPrivatePreviewOptions(root: string, options: { readonly retainedTracePlan: unknown; readonly atUs: number; readonly signal?: AbortSignal }) {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), async () => {
+  return await withTestWorkspace(root, async () => {
     const publication = await acquireDerivedOutputPublication({ outputPath: join(root, "debug-owned.png"), kind: "file" });
     return Object.freeze({ publication, options: withRendererPrivateOutputPublication(options, publication) });
   });

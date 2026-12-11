@@ -1,9 +1,9 @@
 import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { withReviewBundleReceiptTraversalTestHooks } from "./internal/review-bundle-receipt-traversal-test-hooks";
 import { ExistingDirectoryAuthority } from "./output-path-topology";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 import {
   MAX_REVIEW_BUNDLE_RECEIPT_TREE_DIRECTORIES,
   MAX_REVIEW_BUNDLE_RECEIPT_TREE_ENTRIES,
@@ -104,7 +104,7 @@ describe("direct review-bundle receipt admission", () => {
 
       await expect(withReviewBundleReceiptTraversalTestHooks({
         afterDirectoryClassifiedBeforeOpen: async (path) => {
-          if (substituted || !path.endsWith("/nested")) return;
+          if (substituted || basename(path) !== "nested") return;
           await rename(nested, displaced);
           await symlink(outside, nested, "dir");
           substituted = true;
@@ -129,7 +129,7 @@ describe("direct review-bundle receipt admission", () => {
 
       await expect(withReviewBundleReceiptTraversalTestHooks({
         afterDirectoryClassifiedBeforeOpen: async (path) => {
-          if (substituted || !path.endsWith("/nested")) return;
+          if (substituted || basename(path) !== "nested") return;
           await rename(nested, displaced);
           await rename(replacement, nested);
           substituted = true;
@@ -155,7 +155,7 @@ describe("direct review-bundle receipt admission", () => {
 
       await expect(withReviewBundleReceiptTraversalTestHooks({
         afterDirectoryTraversedBeforeRecheck: async (path) => {
-          if (substituted || !path.endsWith("/nested")) return;
+          if (substituted || basename(path) !== "nested") return;
           await rename(nested, displaced);
           await rename(replacement, nested);
           substituted = true;
@@ -278,5 +278,5 @@ async function withinWorkspace<T>(action: (parent: string) => Promise<T>): Promi
   const parent = resolve(".scratch");
   await mkdir(parent, { recursive: true });
   if (process.platform === "win32") return await action(parent);
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(parent), async () => await action(parent));
+  return await withTestWorkspace(parent, async () => await action(parent));
 }

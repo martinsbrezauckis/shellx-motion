@@ -155,6 +155,10 @@ function oneSlotGovernor(): LocalMotionJobGovernor {
 }
 
 async function until(check: () => boolean): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) { if (check()) return; await new Promise((resolve) => setTimeout(resolve, 10)); }
-  throw new Error("Timed out waiting for queued admission.");
+  // Wall-clock bound, not a poll count: queued admission follows machine load.
+  const deadline = Date.now() + 30_000;
+  while (!check()) {
+    if (Date.now() >= deadline) throw new Error("Timed out waiting for queued admission.");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
 }

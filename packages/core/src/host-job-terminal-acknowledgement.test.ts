@@ -5,7 +5,7 @@ import { MotionHostJob } from "./host-job";
 import { MotionJobLeaseDirectory } from "./job-lease";
 import { MotionJobRegistry, type MotionJobRecord } from "./job-registry";
 import { MotionJobView } from "./job-view";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 const writeBoundary = vi.hoisted(() => ({ afterWrite: undefined as (() => Promise<void>) | undefined }));
 vi.mock("./job-registry-storage", async () => {
@@ -35,7 +35,7 @@ async function fixture() {
     leases,
     records,
     view: new MotionJobView({ leases, records }),
-    trusted: async <T>(operation: () => Promise<T>) => await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation)
+    trusted: async <T>(operation: () => Promise<T>) => await withTestWorkspace(root, operation)
   };
 }
 

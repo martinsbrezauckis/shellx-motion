@@ -11,21 +11,32 @@
 import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { motionJobFileKey } from "./job-id-file";
 import {
   defaultMotionJobLeaseRoot,
   LEASE_STALE_AFTER_MS,
   motionCallerId,
   MotionJobLeaseDirectory,
+  type MotionJobLeaseRun,
   UNATTRIBUTED_CALLER_ID
 } from "./job-lease";
 import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { PrivateMotionRuntimeDirectory } from "./private-runtime-directory";
 
 const tempDirs: string[] = [];
 afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
+
+/**
+ * Run with the fixture admitted through a trusted workspace anchor on POSIX. Anchors are POSIX-only;
+ * Windows admits the same route through its full ACL check, so there the operation runs as is.
+ */
+async function inLeaseWorkspace<T>(root: string, operation: () => Promise<T>): Promise<T> {
+  if (process.platform === "win32") return await operation();
+  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
+}
 
 async function leaseRoot(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "shellx-motion-lease-test-"));
@@ -295,6 +306,27 @@ describe("degrading safely", () => {
   });
 });
 
+describe("cost of lease operations", () => {
+  // Each re-check of the root's retained identity is a PowerShell DACL query on Windows, and every
+  // claim lists the directory twice (rank, then verify). Back-to-back duplicate checks measurably
+  // lengthened contended admission there; each operation now checks once per filesystem step.
+  it("re-checks the lease root once per listing, announce and heartbeat, twice per release", async () => {
+    const leases = new MotionJobLeaseDirectory({ leaseRoot: await leaseRoot(), pid: 951, isProcessAlive: () => true });
+    expect(await leases.announce({ jobId: "job-warm", lane: "ffmpeg", operation: "render.final" })).not.toBeNull();
+    const checks = vi.spyOn(PrivateMotionRuntimeDirectory.prototype, "assertCurrent");
+    const counted = async (operation: () => Promise<unknown>) => { checks.mockClear(); await operation(); return checks.mock.calls.length; };
+    try {
+      let run: MotionJobLeaseRun | null = null;
+      expect(await counted(async () => { run = await leases.announce({ jobId: "job-a", lane: "ffmpeg", operation: "render.final" }); })).toBe(1);
+      expect(await counted(async () => await leases.readLiveLeases())).toBe(1);
+      expect(await counted(async () => await leases.heartbeat(run!))).toBe(1);
+      expect(await counted(async () => await leases.release(run!))).toBe(2);
+    } finally {
+      checks.mockRestore();
+    }
+  });
+});
+
 describe("lease root selection", () => {
   it("prefers an explicit override, then the user runtime directory", () => {
     expect(defaultMotionJobLeaseRoot({ SHELLX_MOTION_LEASE_ROOT: "/custom/leases" })).toBe("/custom/leases");
@@ -494,7 +526,7 @@ describe("announce preserves request time across promotion", () => {
 
   it("preserves a host plan through promotion and refuses a replacement", async () => {
     const root = await leaseRoot();
-    await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(dirname(root)), async () => {
+    await inLeaseWorkspace(dirname(root), async () => {
       const leases = new MotionJobLeaseDirectory({ leaseRoot: root });
       const firstPlan = "a".repeat(64);
       const replacementPlan = "b".repeat(64);

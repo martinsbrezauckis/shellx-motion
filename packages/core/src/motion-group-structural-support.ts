@@ -1,5 +1,6 @@
 import type { MotionDocument, MotionLayer, MotionTrack } from "./types";
 import { MOTION_GROUP_LIMITS } from "./motion-group-structural-types";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export interface MotionGroupGraph {
   byId: Map<string, MotionLayer>;
@@ -215,7 +216,7 @@ export function firstAvailableCloneId(existingIds: Set<string>, sourceId: string
     existingIds.add(requested);
     return requested;
   }
-  const base = `${sourceId}_copy`.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "") || "group_copy";
+  const base = trimEdgeRuns(`${sourceId}_copy`.replace(/[^a-z0-9_-]+/gi, "_"), "_") || "group_copy";
   for (let suffix = 1; suffix < 10_000; suffix += 1) {
     const candidate = suffix === 1 ? base : `${base}_${suffix}`;
     if (!existingIds.has(candidate)) {

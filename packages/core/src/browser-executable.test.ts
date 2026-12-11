@@ -23,13 +23,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { chmodSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import {
   browserExecutableCandidates,
   findMotionBrowserExecutable,
   motionBrowserExecutableVerificationProblem,
   motionBrowserOverrideProblem,
   resolveMotionBrowserExecutable,
+  systemBrowserCandidates,
   untrustedMotionBrowserCaches
 } from "./browser-executable";
 import { resolvesInside, untrustedExecutableDirectoryReason } from "./executable-trust";
@@ -411,6 +412,54 @@ describe("an explicit SHELLX_MOTION_BROWSER pin fails closed", () => {
       // to answer the readiness probe green.
       expect(location.problem).toBeUndefined();
       expect(location.executable.startsWith("/") || /^[A-Za-z]:\\/.test(location.executable)).toBe(true);
+    });
+  });
+});
+
+/**
+ * The fixed system list is trusted only because its entries are absolute AND administrator-controlled.
+ *
+ * One merged list broke that on two platforms at once. On Windows `/usr/bin/google-chrome` is
+ * re-rooted to `C:\\usr\\bin\\google-chrome`, a folder any standard account may create, and it
+ * was checked BEFORE Program Files — so another local user could plant the browser that doctor and
+ * every render spawn. On Linux and macOS the `C:\\Program Files\\...` entries were relative names
+ * resolved against the current directory.
+ */
+describe("system browser installs are chosen per platform", () => {
+  it("gives Windows only drive-absolute Program Files paths, never a re-rootable POSIX path", () => {
+    const windows = systemBrowserCandidates("win32");
+    expect(windows.length).toBeGreaterThan(0);
+    for (const candidate of windows) {
+      expect(candidate).toMatch(/^C:\\Program Files( \(x86\))?\\Google\\Chrome\\Application\\chrome\.exe$/);
+      expect(win32.isAbsolute(candidate)).toBe(true);
+    }
+    expect(windows.some((candidate) => candidate.startsWith("/"))).toBe(false);
+  });
+
+  it("gives Linux and macOS only POSIX-absolute paths, never a relative Windows-shaped name", () => {
+    for (const platform of ["linux", "darwin", "freebsd"] as const) {
+      const list = systemBrowserCandidates(platform);
+      expect(list.length).toBeGreaterThan(0);
+      for (const candidate of list) {
+        expect(posix.isAbsolute(candidate)).toBe(true);
+        expect(candidate).not.toContain("\\");
+      }
+    }
+    expect(systemBrowserCandidates("darwin").every((candidate) => candidate.startsWith("/Applications/"))).toBe(true);
+    expect(systemBrowserCandidates("linux")).toContain("/usr/bin/google-chrome");
+  });
+
+  it("is the only system list the resolver consults on this host", async () => {
+    await withBrowserEnv({}, () => {
+      const candidates = browserExecutableCandidates();
+      const system = systemBrowserCandidates();
+      // With no pin and no cache, the candidates ARE this platform's list, in order: no entry from
+      // another platform's list can be reached.
+      expect(candidates.slice(-system.length)).toEqual([...system]);
+      const foreign = ["linux", "darwin", "win32"]
+        .filter((platform) => platform !== (process.platform === "win32" || process.platform === "darwin" ? process.platform : "linux"))
+        .flatMap((platform) => systemBrowserCandidates(platform as NodeJS.Platform));
+      for (const path of foreign) expect(candidates).not.toContain(path);
     });
   });
 });

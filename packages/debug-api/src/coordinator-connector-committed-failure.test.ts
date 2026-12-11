@@ -25,13 +25,26 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true })));
 });
 
-async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean): Promise<T> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+/**
+ * Poll until `predicate` holds, bounded by a wall-clock deadline and not by a number of attempts.
+ *
+ * The coordinator publishes the terminal state from background work (lease release, record and event
+ * writes) whose latency follows machine load, while each poll is a cheap read. A budget of 100 polls
+ * of about 3 ms therefore allowed roughly 0.3 s however slow the work was, so the test could fail on
+ * a busy machine with the job still on its way to `failed` (seen once at 580 ms under CPU starvation;
+ * an unstarved run settles in about 20 ms). The deadline sits below the package's 45 s test timeout, so
+ * a genuine hang still reports the last answer seen instead of a bare timeout.
+ */
+async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean, timeoutMs = 30_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
     const value = await read();
     if (predicate(value)) return value;
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out after ${timeoutMs} ms waiting for committed connector terminal state; last answer: ${JSON.stringify(value)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error("Timed out waiting for committed connector terminal state.");
 }
 
 describe.runIf(process.platform === "linux")("connector coordinator committed-failure adapter", () => {

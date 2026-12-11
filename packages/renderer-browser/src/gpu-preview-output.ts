@@ -1,6 +1,6 @@
 import { realpath, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, relative, resolve } from "node:path";
-import { acquireDerivedOutputPublication, canonicalJsonSha256, createPreviewReceipt, OutputPathTopology, type DerivedOutputPublication, type GpuSceneBehaviorFramePlan, type GpuSceneBehaviorStaticPlan, type GpuSceneRelationsFramePlan, type GpuSceneRelationsStaticPlan, type LocalMotionJobEvidence, type MotionPackage, type OperationReceipt } from "@shellx-motion/core";
+import { acquireDerivedOutputPublication, canonicalJsonSha256, createPreviewReceipt, OutputPathTopology, type DerivedOutputPublication, type GpuSceneBehaviorFramePlan, type GpuSceneBehaviorStaticPlan, type GpuSceneRelationsFramePlan, type GpuSceneRelationsStaticPlan, type LocalMotionJobEvidence, type MotionPackage, type OperationReceipt, trimEdgeRuns } from "@shellx-motion/core";
 import { isCoreDerivedOutputPublication } from "@shellx-motion/core/internal/derived-output-publication-authenticity";
 import { GPU_SCENE3D_ANIMATION_PREVIEW_LIMITS, type GpuScene3DAnimationFramePlan, type GpuScene3DAnimationPreviewLimits, type GpuScene3DAnimationStaticPlan } from "@shellx-motion/core/internal/scene3d-animation-gpu-preview";
 import type { GpuRuntimeEvidence } from "./gpu-runtime-types";
@@ -236,6 +236,6 @@ export function isGpuPreviewPathInside(root: string, candidate: string, pathApi:
   return value === "" || (!pathApi.isAbsolute(value) && !value.startsWith("..") && !value.includes("../") && !value.includes("..\\"));
 }
 function safeToken(value: string): string {
-  const token = basename(value).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  const token = trimEdgeRuns(basename(value).replace(/[^A-Za-z0-9._-]+/g, "-"), "-");
   return token || "motion";
 }

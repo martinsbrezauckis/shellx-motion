@@ -1,4 +1,5 @@
 import type { MotionLayer } from "./types";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export type ChartTemplateKind =
   | "metric-card"
@@ -450,6 +451,4 @@ function clamp01(value: number): number {
   return Math.min(1, Math.max(0, value));
 }
 
-function slugToken(value: string): string {
-  return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "chart";
-}
+function slugToken(value: string): string { return trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_") || "chart"; }

@@ -9,13 +9,24 @@ import { createLocalMotionSdk } from "./local.js";
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map(async (root) => await rm(root, { recursive: true, force: true }))); });
 
-async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean): Promise<T> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+/**
+ * Poll until `predicate` holds, bounded by a wall-clock deadline rather than a number of polls.
+ *
+ * The coordinator settles from background work (lease release, record and event writes) whose
+ * latency follows machine load, while each poll is a cheap read, so a fixed count of 2 ms polls
+ * allowed well under a second however slow that work was and could fail on a busy host. The
+ * deadline stays under the package's 45 s test timeout, so a real hang still reports the last answer.
+ */
+async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean, timeoutMs = 30_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
     const value = await read();
     if (predicate(value)) return value;
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out after ${timeoutMs} ms waiting for the coordinator terminal state; last answer: ${JSON.stringify(value)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error("Timed out waiting for the coordinator terminal state.");
 }
 
 async function withCoordinatorRoots<T>(root: string, run: () => Promise<T>): Promise<T> {

@@ -113,9 +113,25 @@ export const MOTION_TOOL_BROKEN_PROBLEM: Record<MotionToolName, string> = {
   // machine ready and let the render discover it instead.
   chromium: "A Chrome/Chromium executable was found but did not answer a version probe. This is a"
     + " broken or blocked install — often missing system libraries — not an absent browser, so"
-    + " installing another copy is unlikely to help. `npx playwright-core install-deps chromium`"
-    + " installs the libraries a downloaded Chromium needs."
+    + " installing another copy is unlikely to help."
 };
+
+/**
+ * The one sentence of the broken-Chromium advice that is true on Linux only.
+ *
+ * `playwright-core install-deps` installs the shared libraries a downloaded Chromium links against
+ * through the distribution's package manager. On Windows it instead runs the Windows media-pack
+ * installer, and on macOS it has nothing to install, so naming it there sends the user to a command
+ * that cannot repair the browser they have.
+ */
+const CHROMIUM_LINUX_LIBRARIES_HINT = "`npx playwright-core install-deps chromium`"
+  + " installs the libraries a downloaded Chromium needs.";
+
+/** {@link MOTION_TOOL_BROKEN_PROBLEM} for the platform the report describes. */
+export function motionToolBrokenProblem(tool: MotionToolName, platform: NodeJS.Platform = process.platform): string {
+  const problem = MOTION_TOOL_BROKEN_PROBLEM[tool];
+  return tool === "chromium" && platform === "linux" ? `${problem} ${CHROMIUM_LINUX_LIBRARIES_HINT}` : problem;
+}
 
 /** Where to get one tool by hand. */
 export function motionToolDownloadUrl(tool: MotionToolName): string {
@@ -139,17 +155,22 @@ export function motionToolInstallOptions(
 /**
  * How to get a Chrome/Chromium that Motion will actually find.
  *
- * `playwright-core install` leads on every platform, and not out of convenience: it is already a
+ * On macOS and Linux `playwright-core install` leads, and not out of convenience: it is already a
  * dependency of this tree, it needs no elevation, and it downloads into the cache directory the
  * resolver in `@shellx-motion/core` searches SECOND — so the fix is guaranteed to be picked up. A
  * system package manager can put Chromium somewhere the well-known-paths list does not name, which
  * is why those options come after, and why `SHELLX_MOTION_BROWSER` exists at all.
+ *
+ * Windows gets NO Playwright option. The resolver refuses every Playwright cache root on Windows
+ * because it cannot verify the cache's access-control ownership (`scanPlaywrightBrowserCache`), so
+ * that command would install a browser Motion then declines, and a user who followed the report's
+ * first line would still have no browser. Google Chrome lands in a well-known install path the
+ * resolver does search.
  */
 export function chromiumInstallOptions(platform: NodeJS.Platform = process.platform): MotionToolInstallOption[] {
   const playwright: MotionToolInstallOption = { via: "playwright (bundled)", command: "npx playwright-core install chromium" };
   if (platform === "win32") {
     return [
-      playwright,
       { via: "winget", command: "winget install --id Google.Chrome -e" },
       { via: "chocolatey", command: "choco install googlechrome" }
     ];
@@ -207,9 +228,9 @@ export function ffmpegInstallOptions(platform: NodeJS.Platform = process.platfor
  * which contains "No such file or directory" and so matched {@link ffmpegLooksAbsent}'s
  * `/no such file/i`. The tool was then reported `missing`, and the user was told to install a
  * browser they already had — while the `broken` prose sitting right next to it in
- * {@link MOTION_TOOL_BROKEN_PROBLEM} named this exact case and offered the command that fixes it
- * (`npx playwright-core install-deps chromium`). The message existed; the classifier never reached
- * it.
+ * {@link motionToolBrokenProblem} named this exact case and, on Linux, offered the command that
+ * fixes it (`npx playwright-core install-deps chromium`). The message existed; the classifier never
+ * reached it.
  *
  * The patterns are loader diagnostics, not guesses: glibc's `ld.so` prints the first two and
  * `symbol lookup error`; macOS `dyld` prints the last two. None of them can be produced by a

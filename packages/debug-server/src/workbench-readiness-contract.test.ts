@@ -234,8 +234,9 @@ describe("workbench render dialog — readiness row states", () => {
     expect(row.state).toBe("blocked");
     expect(row.blockedBy).toEqual(["chromium"]);
     expect(row.label).toBe("Final encode is unavailable: chromium is missing.");
-    // The install commands offered are the browser's, not FFmpeg's.
-    expect(row.detail).toContain("npx playwright-core install chromium");
+    // The install commands offered are the browser's, not FFmpeg's. Windows gets no Playwright
+    // route because Motion refuses the Playwright cache there.
+    expect(row.detail).toContain(process.platform === "win32" ? "winget install --id Google.Chrome -e" : "npx playwright-core install chromium");
     // Encoding and readback are both fine; only the rasterizer is absent.
     expect(row.quality).toContain("Quality readback available");
   }, 45_000);

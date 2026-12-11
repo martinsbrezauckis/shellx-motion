@@ -15,19 +15,30 @@
  * from `dist/x.js` to `src/x.ts` where a package publishes built output. That is the same mapping
  * the build uses, so a module the build emits is a module this walk starts from.
  *
- * Dependencies: typescript (for the parser) and scripts/public/source-modules.mjs. No network, no build.
+ * WITHHELD MODULES
+ * -----------------
+ * The question is about what is published. A working tree that is exported by an explicit path
+ * selection can hold modules the selection never publishes. Such a tree may carry an optional
+ * `.shipping-reachability.json` at its root, `{ "withheldBy": "<relative path>" }`, naming the
+ * selection manifest; modules its `excludeWithin` decisions (`mustMatch` entries, not hygiene
+ * globs) match are reported and not counted. The globs are read with the exporter's own matcher
+ * (`path-glob.mjs`). A tree without the pointer file gets no allowance, so the gate is fully
+ * strict there; a pointer that names a missing file or a path outside the tree is an error.
+ *
+ * Dependencies: typescript (for the parser), scripts/public/source-modules.mjs and
+ * scripts/public/path-glob.mjs. No network, no build.
  * Primary caller: the release gate list in package.json.
  *
  * Usage: node scripts/public/shipping-reachability-gate.mjs
  */
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { globToRegExp } from "./path-glob.mjs";
 import { collectModuleSpecifiers, isNonShippingSource } from "./source-modules.mjs";
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const PACKAGES_DIR = join(ROOT, "packages");
+const DEFAULT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SOURCE_EXTENSIONS = [".ts", ".tsx"];
 
 /** Every `.ts`/`.tsx` under `dir`, recursively. */
@@ -121,33 +132,88 @@ function reachableFrom(entries, packageDir) {
   return seen;
 }
 
-const orphans = [];
-let inspected = 0;
+/** Optional pointer file at a tree root; see WITHHELD MODULES above. */
+export const WITHHELD_POINTER_FILE = ".shipping-reachability.json";
 
-for (const entry of readdirSync(PACKAGES_DIR).sort()) {
-  const packageDir = join(PACKAGES_DIR, entry);
-  if (!statSync(packageDir).isDirectory() || !existsSync(join(packageDir, "package.json"))) continue;
+/**
+ * Matchers for the modules the tree's selection manifest withholds, or none without a pointer file.
+ *
+ * @param {string} root repository root
+ * @returns {RegExp[]}
+ */
+function withheldMatchers(root) {
+  const pointerPath = join(root, WITHHELD_POINTER_FILE);
+  if (!existsSync(pointerPath)) return [];
+  const pointer = JSON.parse(readFileSync(pointerPath, "utf8"));
+  if (!pointer || typeof pointer.withheldBy !== "string" || pointer.withheldBy.length === 0) {
+    throw new Error(`${WITHHELD_POINTER_FILE}: "withheldBy" must name the selection manifest by relative path`);
+  }
+  const manifestPath = resolve(root, pointer.withheldBy);
+  const inside = relative(resolve(root), manifestPath);
+  if (inside.startsWith("..") || isAbsolute(inside)) {
+    throw new Error(`${WITHHELD_POINTER_FILE}: "withheldBy" must stay inside the tree`);
+  }
+  if (!existsSync(manifestPath)) throw new Error(`${WITHHELD_POINTER_FILE}: ${pointer.withheldBy} does not exist`);
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  return (Array.isArray(manifest.excludeWithin) ? manifest.excludeWithin : [])
+    .filter((entry) => entry && entry.mustMatch === true && typeof entry.glob === "string")
+    .map((entry) => globToRegExp(entry.glob));
+}
 
-  const shipping = listSources(join(packageDir, "src"))
-    .filter((file) => !isNonShippingSource(relative(packageDir, file)));
-  if (shipping.length === 0) continue;
+/**
+ * Find shipping modules no package entry point reaches.
+ *
+ * @param {string} [root] repository root; defaults to this checkout
+ * @returns {{ inspected: number, withheld: string[], orphans: string[] }} `orphans` are
+ *          repository-relative paths; `withheld` are the ones left out of the count because the
+ *          tree's selection manifest withholds them.
+ */
+export function inspectShippingReachability(root = DEFAULT_ROOT) {
+  const packagesDir = join(root, "packages");
+  const withheldBy = withheldMatchers(root);
+  const orphans = [];
+  const withheld = [];
+  let inspected = 0;
 
-  const reachable = reachableFrom(entryPointsFor(packageDir), packageDir);
-  inspected += shipping.length;
-  for (const file of shipping) {
-    if (!reachable.has(file)) orphans.push(relative(ROOT, file));
+  for (const entry of readdirSync(packagesDir).sort()) {
+    const packageDir = join(packagesDir, entry);
+    if (!statSync(packageDir).isDirectory() || !existsSync(join(packageDir, "package.json"))) continue;
+
+    const sources = listSources(join(packageDir, "src"))
+      .filter((file) => !isNonShippingSource(relative(packageDir, file)));
+    const shipping = [];
+    for (const file of sources) {
+      const repositoryPath = relative(root, file).split("\\").join("/");
+      if (withheldBy.some((pattern) => pattern.test(repositoryPath))) withheld.push(repositoryPath);
+      else shipping.push(file);
+    }
+    if (shipping.length === 0) continue;
+
+    const reachable = reachableFrom(entryPointsFor(packageDir), packageDir);
+    inspected += shipping.length;
+    for (const file of shipping) {
+      if (!reachable.has(file)) orphans.push(relative(root, file));
+    }
+  }
+  return { inspected, withheld, orphans };
+}
+
+function main() {
+  const { inspected, withheld, orphans } = inspectShippingReachability();
+  if (orphans.length > 0) {
+    console.error(`Shipping modules reachable from no entry point (${orphans.length}):`);
+    for (const orphan of orphans) console.error(`  ${orphan}`);
+    console.error("");
+    console.error("Each of these is built and packed, but nothing a consumer can import leads to it.");
+    console.error("That means it is dead code, unnamed test scaffolding, or implementation not yet adopted.");
+    console.error("Delete it, wire it to a real entry point, or place retained pre-adoption work under");
+    console.error("the nonshipping unadopted/** convention so it stops being built and packed.");
+    process.exit(1);
+  }
+  console.log(`shipping-reachability: OK — ${inspected} shipping module(s), all reachable from a package entry point.`);
+  if (withheld.length > 0) {
+    console.log(`shipping-reachability: ${withheld.length} module(s) withheld by ${WITHHELD_POINTER_FILE} were not counted.`);
   }
 }
 
-if (orphans.length > 0) {
-  console.error(`Shipping modules reachable from no entry point (${orphans.length}):`);
-  for (const orphan of orphans) console.error(`  ${orphan}`);
-  console.error("");
-  console.error("Each of these is built and packed, but nothing a consumer can import leads to it.");
-  console.error("That means it is dead code, unnamed test scaffolding, or implementation not yet adopted.");
-  console.error("Delete it, wire it to a real entry point, or place retained pre-adoption work under");
-  console.error("the nonshipping unadopted/** convention so it stops being built and packed.");
-  process.exit(1);
-}
-
-console.log(`shipping-reachability: OK — ${inspected} shipping module(s), all reachable from a package entry point.`);
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();

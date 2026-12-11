@@ -15,6 +15,7 @@ import { isAbsolute } from "node:path";
 import { pinMotionToolExecutables, type MotionToolPins } from "@shellx-motion/core/test-support";
 import {
   checkMotionPlatformRequirements,
+  chromiumInstallOptions,
   ffmpegLooksAbsent,
   ffmpegLooksLikeBrokenLoad,
   motionOperationReadiness,
@@ -238,9 +239,23 @@ describe("render.final is lane-dependent: Chromium blocks the default route, not
     // Without this line a user reads "cannot render" and installs a browser they may not need.
     expect(report).toContain("--frame-lane native");
     expect(report).toContain("depends on the package");
-    // And the install guidance must be Chromium's, not FFmpeg's copied across.
-    expect(report).toContain("npx playwright-core install chromium");
+    // And the install guidance must be Chromium's, not FFmpeg's copied across. Windows leads with
+    // Google Chrome: Motion refuses every Playwright cache there (see the next test).
+    expect(report).toContain(process.platform === "win32" ? "winget install --id Google.Chrome -e" : "npx playwright-core install chromium");
     expect(report).not.toContain("winget install --id Gyan.FFmpeg -e");
+  });
+
+  it("never tells a Windows user to install a browser into the Playwright cache Motion refuses there", () => {
+    // scanPlaywrightBrowserCache declines every cache root on win32 because it cannot verify the
+    // cache's access-control ownership. Offering `playwright-core install` there sent a user to
+    // install a browser Motion then would not launch, and the report still said chromium was missing.
+    const windows = chromiumInstallOptions("win32");
+    expect(windows.map(({ command }) => command)).not.toContain("npx playwright-core install chromium");
+    expect(windows[0]).toEqual({ via: "winget", command: "winget install --id Google.Chrome -e" });
+    // Where the cache is searched, it stays the first route offered.
+    for (const platform of ["linux", "darwin"] as const) {
+      expect(chromiumInstallOptions(platform)[0]).toEqual({ via: "playwright (bundled)", command: "npx playwright-core install chromium" });
+    }
   });
 
   it("reports a browser that exists but cannot start as broken, not missing", async () => {
@@ -481,8 +496,29 @@ describe("classifying a failure: absent vs present-but-unable-to-load", () => {
 
     expect(ffmpegLooksLikeBrokenLoad(raw)).toBe(true);
     expect(ffmpegLooksAbsent(raw)).toBe(false);
-    expect(motionToolReport({ tool: "chromium", source: "path", resolvedFrom: "/opt/chrome/chrome", status: "broken", detail: raw }).problem)
+    expect(motionToolReport({ tool: "chromium", source: "path", resolvedFrom: "/opt/chrome/chrome", status: "broken", detail: raw }, "linux").problem)
       .toMatch(/install-deps chromium/);
+  });
+
+  it("names `playwright-core install-deps` only on Linux, where it installs those libraries", () => {
+    // On Windows that command runs the Windows media-pack installer and on macOS it has nothing to
+    // install, so the hint sent those users to a command that cannot repair their browser.
+    const broken = { tool: "chromium", source: "path", resolvedFrom: "/opt/chrome/chrome", status: "broken", detail: "cannot open shared object file" } as const;
+    const linux = motionToolReport(broken, "linux").problem;
+    const hint = " `npx playwright-core install-deps chromium` installs the libraries a downloaded Chromium needs.";
+
+    expect(linux).toContain(hint);
+    for (const platform of ["win32", "darwin"] as const) {
+      const problem = motionToolReport(broken, platform).problem;
+      expect(problem, platform).not.toMatch(/install-deps/);
+      // Only the hint goes: the rest of the sentence is advice that holds on every platform.
+      expect(problem, platform).toBe(linux?.replace(hint, ""));
+      expect(problem, platform).toMatch(/broken or blocked install — often missing system libraries — not an absent browser/);
+    }
+    // FFmpeg's broken-install sentence never carried it, on any platform.
+    for (const platform of ["linux", "win32", "darwin"] as const) {
+      expect(motionToolReport({ ...broken, tool: "ffmpeg" }, platform).problem, platform).not.toMatch(/install-deps/);
+    }
   });
 
   it("calls the macOS spelling broken too", () => {

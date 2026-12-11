@@ -295,7 +295,9 @@ describe("installed MCP stdio bridge", () => {
         result: { isError: false, structuredContent: { ok: true } }
       });
       let ended = false;
-      for (let attempt = 0; attempt < 500 && !ended; attempt += 1) {
+      // Wall-clock bound, not a poll count: the worker settles at a pace set by machine load.
+      const settleDeadline = Date.now() + 30_000;
+      for (let attempt = 0; !ended && Date.now() < settleDeadline; attempt += 1) {
         owner.stdin.write(`${JSON.stringify(toolCall(`owner-settle-${attempt}`, "motion_job_get", { jobId }))}\n`);
         const response = await ownerResponses.next() as {
           result?: { structuredContent?: { result?: { job?: { lifecycle?: unknown } } } };

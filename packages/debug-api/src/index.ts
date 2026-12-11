@@ -96,7 +96,8 @@ import {
   type AgentRevisionContactSheetEvidence,
   type TemplateLicense,
   type TemplatePerformance,
-  type TemplateValue
+  type TemplateValue,
+  trimEdgeRuns
 } from "@shellx-motion/core";
 import { browserTypographyAttestationRefusal } from "@shellx-motion/renderer-browser"; import type { GpuActiveHardwareProbeResult, GpuEffectModuleUseAuthority } from "@shellx-motion/renderer-browser"; import type { DebugAgentScriptHostContext } from "./debug-agent-script-host-context.js"; import type { DebugHostReceiptContext } from "./debug-host-receipt-writer.js"; import { selectDebugBrowserFrameRenderer } from "./debug-browser-frame-renderer-selection.js"; import { agentScriptBatchCopyRefusal } from "./agent-script-batch-refusal.js"; import { readDebugJson } from "./debug-json-read.js"; import { publishBrowserWorkflowJsonSidecar } from "./browser-workflow-sidecar-publication.js";
 import { stampReceiptOwner, visibleReceiptEntries } from "./receipt-ownership.js";
@@ -9830,7 +9831,7 @@ function readReceiptOutputPath(receipt: OperationReceipt): string | undefined {
 }
 
 function safeFileToken(value: string): string {
-  return value.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "receipt";
+  return trimEdgeRuns(value.replace(/[^a-z0-9._-]+/gi, "-"), "-") || "receipt";
 }
 
 function isPathInsideOrEqual(parent: string, candidate: string): boolean {

@@ -7,7 +7,8 @@ import {
   type MotionTrack,
   type OperationReceipt,
   type PackageManifest,
-  type ReceiptArtifact
+  type ReceiptArtifact,
+  trimEdgeRuns
 } from "@shellx-motion/core";
 import { publishOtioExportOutputs, publishOtioImportPackage, readOtioInterchangeInput, serializeBoundedOtioTimeline } from "./otio-interchange";
 import { loadOtioExportInput } from "./otio-export-input.js";
@@ -666,7 +667,7 @@ function uniqueStrings(values: string[]): string[] {
 }
 
 function slugId(value: string): string {
-  const slug = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return slug || "untitled";
 }
 

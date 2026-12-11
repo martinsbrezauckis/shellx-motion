@@ -154,8 +154,9 @@ export async function brokerBoundedBrowserResponse(
  *
  * Why routing alone cannot enforce this: Playwright only runs route handlers for the FIRST request
  * of a redirect chain. When a continued request answers with a 3xx, Playwright auto-continues each
- * subsequent hop at the CDP layer without consulting routes (playwright-core 1.61 `_onRequest`
- * sends `Fetch.continueRequest` unconditionally for paused events carrying `redirectedFrom`). The
+ * subsequent hop at the CDP layer without consulting routes (playwright-core 1.61 and 1.65
+ * `_onRequest` send `Fetch.continueRequest` unconditionally for paused events carrying
+ * `redirectedFrom`; re-read in the 1.65.2 bundle when moving off 1.61.1). The
  * route handler therefore never sees redirect hops, so on its own it cannot honor SECURITY.md's
  * "redirects are revalidated, and HTTPS downgrade is refused" invariant for this lane — an
  * approved origin's server could redirect an in-flight request onto cleartext HTTP, or onto any

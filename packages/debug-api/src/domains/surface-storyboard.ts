@@ -1,6 +1,6 @@
 /** Storyboard panel and graph surfaces with bounded host-provided JSON reads. */
 import { convertScriptedFramesToMotionPackage } from "@shellx-motion/adapters-script";
-import { hashBuffer } from "@shellx-motion/core";
+import { hashBuffer, trimEdgeRuns } from "@shellx-motion/core";
 import { resolve } from "node:path";
 import type { MotionDebugCommand, MotionDebugResult } from "../command-registry.js";
 import { objectArg, recordArg, stringArg } from "./args.js";
@@ -159,7 +159,7 @@ function storyboardReceiptId(kind: string, scriptId: string, value: unknown): st
 }
 
 function safeFileToken(value: string): string {
-  return value.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "storyboard";
+  return trimEdgeRuns(value.replace(/[^a-zA-Z0-9._-]+/g, "-"), "-") || "storyboard";
 }
 
 function isResult(value: LoadedStoryboard | MotionDebugResult): value is MotionDebugResult {

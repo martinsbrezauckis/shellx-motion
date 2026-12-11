@@ -1,12 +1,13 @@
 import type { MotionDocument } from "./types";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export function uniqueSplitLayerId(motion: MotionDocument, layerId: string, atMs: number): string {
-  const base = `${layerId}_split_${Math.round(atMs)}`.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "") || "layer_split";
+  const base = trimEdgeRuns(`${layerId}_split_${Math.round(atMs)}`.replace(/[^a-z0-9_-]+/gi, "_"), "_") || "layer_split";
   return firstAvailable(motion, base, `Unable to generate a unique split layer id for ${layerId}.`);
 }
 
 export function uniqueDuplicateLayerId(motion: MotionDocument, layerId: string): string {
-  const base = `${layerId}_copy`.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "") || "layer_copy";
+  const base = trimEdgeRuns(`${layerId}_copy`.replace(/[^a-z0-9_-]+/gi, "_"), "_") || "layer_copy";
   return firstAvailable(motion, base, `Unable to generate a unique duplicate layer id for ${layerId}.`);
 }
 

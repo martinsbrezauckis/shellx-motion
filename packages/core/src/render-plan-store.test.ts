@@ -8,7 +8,7 @@ import {
   defaultMotionRenderPlanRoot,
   motionRenderPlanBindingFileName
 } from "./render-plan-store";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 import { defaultMotionRuntimeRoot } from "./job-lease";
 import { createMotionRenderPlan, MOTION_RENDER_PLAN_V2_SCHEMA, type MotionRenderPlanInput } from "./render-plan";
 import { canonicalJsonSha256 } from "./canonical-json";
@@ -66,16 +66,15 @@ function historicalV2Plan(): Record<string, unknown> {
 }
 
 async function inTrustedWorkspace<T>(operation: () => Promise<T>): Promise<T> {
-  const anchor = await createTrustedWorkspaceAnchor(process.cwd());
-  return await withTrustedWorkspaceAnchor(anchor, operation);
+  return await withTestWorkspace(process.cwd(), operation);
 }
 
 describe("MotionRenderPlanStore", () => {
   it("uses the shared runtime root unless a trusted coordinator root overrides it", () => {
     expect(defaultMotionRenderPlanRoot({ SHELLX_MOTION_JOB_COORDINATOR_ROOT: "/host/coordinator" }))
-      .toBe("/host/coordinator/render-plans");
+      .toBe(join("/host/coordinator", "render-plans")); // the default root is joined with the host's separator
     const environment = { XDG_RUNTIME_DIR: "/run/user/1000", SHELLX_MOTION_RUNTIME_ROOT: "/host/runtime" };
-    expect(defaultMotionRenderPlanRoot(environment)).toBe(`${defaultMotionRuntimeRoot(environment)}/render-plans`);
+    expect(defaultMotionRenderPlanRoot(environment)).toBe(join(defaultMotionRuntimeRoot(environment), "render-plans"));
   });
 
   it("atomically binds once and accepts only the identical canonical owner-scoped replay", async () => {

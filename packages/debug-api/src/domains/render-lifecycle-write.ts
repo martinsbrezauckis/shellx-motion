@@ -1,5 +1,5 @@
 /** Render cancel/retry control receipts behind bounded lookup and persistence ports. */
-import { hashBuffer, type OperationReceipt } from "@shellx-motion/core";
+import { hashBuffer, type OperationReceipt, trimEdgeRuns } from "@shellx-motion/core";
 import type { MotionDebugCommand, MotionDebugResult } from "../command-registry.js";
 import type { StableReceiptSnapshot } from "../receipt-store-stable-reader.js";
 import { receiptOwner } from "../receipt-ownership.js";
@@ -145,7 +145,7 @@ async function retry(
 }
 
 function safeFileToken(value: string): string {
-  return value.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "receipt";
+  return trimEdgeRuns(value.replace(/[^a-zA-Z0-9._-]+/g, "-"), "-") || "receipt";
 }
 
 function invalidArgs(message: string): MotionDebugResult {

@@ -40,7 +40,7 @@ import { request as httpsRequest } from "node:https";
 import {
   assertNetworkUrl,
   defaultNetworkAddressResolver,
-  resolveNetworkTarget,
+  resolveNetworkTarget, trimTrailingRuns,
   type NetworkAddressResolver,
   type ResolvedNetworkAddress
 } from "@shellx-motion/core";
@@ -330,7 +330,7 @@ function resolveUpdateApiBase(
       }
     };
   }
-  return { ok: true, value: apiBaseUrl.replace(/\/+$/, "") };
+  return { ok: true, value: trimTrailingRuns(apiBaseUrl, "/") };
 }
 
 /**

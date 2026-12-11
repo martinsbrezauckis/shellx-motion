@@ -24,6 +24,7 @@ import {
   staticLottieVector,
   staticPositiveLottieScalar
 } from "./lottie-static-values";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export type { LottieBundledFontAsset, LottieBundledImageAsset } from "./lottie-lowering-assets";
 
@@ -1058,7 +1059,7 @@ function lottieBezierPath(path: StaticLottiePath): string {
 }
 
 function safeMotionId(value: string, fallback: string): string {
-  const normalized = value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 96);
+  const normalized = trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-"), "-").slice(0, 96);
   return normalized || fallback;
 }
 

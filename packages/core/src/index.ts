@@ -140,6 +140,7 @@ export * from "./template-quality";
 export * from "./template-parity";
 export * from "./chart-template";
 export * from "./caption-identifiers";
+export * from "./trim-edge-runs";
 export * from "./captions";
 export * from "./source-import";
 export * from "./network-policy";

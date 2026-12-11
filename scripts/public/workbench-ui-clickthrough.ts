@@ -1422,10 +1422,11 @@ function browserExecutable(): string {
   const candidates = [
     optionValue("--browser"),
     process.env.SHELLX_MOTION_BROWSER,
-    process.platform === "win32" ? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" : undefined,
-    "/usr/bin/google-chrome",
-    "/usr/bin/chromium",
-    "/usr/bin/chromium-browser"
+    // Per platform: on Windows a POSIX path re-roots to the current drive (C:\usr\bin\...),
+    // a folder any local account may create; core's systemBrowserCandidates() explains it.
+    ...(process.platform === "win32"
+      ? ["C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"]
+      : ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser"])
   ].filter((candidate): candidate is string => Boolean(candidate));
   const found = candidates.find((candidate) => existsSync(candidate));
   if (found) return found;

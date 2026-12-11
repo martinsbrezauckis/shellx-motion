@@ -8,6 +8,7 @@ import { ClosedDirectoryInventoryAmbiguityError, isClosedDirectoryInventoryAmbig
 import { CLOSED_DIRECTORY_INVENTORY_LIMITS as LIMITS, type ExactDirectoryInventoryEntry } from "./closed-directory-inventory-input";
 import { DerivedOutputPublicationError } from "./derived-output-publication-types";
 import type { OutputPathIdentity } from "./output-path-topology";
+type FileFacts = Exclude<Awaited<ReturnType<FileHandle["stat"]>>, undefined>; // @types/node >= 24.19 adds `undefined` to the last `stat` overload.
 
 export type ClosedDirectoryEntryIdentity = Readonly<{ path: string; identity: OutputPathIdentity; nlink: number }>;
 export type ClosedDirectoryIdentity = Readonly<{ path: string; identity: OutputPathIdentity }>;
@@ -172,10 +173,10 @@ export function assertClosedDirectoryInventoryAvailable(path: string, label: str
 }
 
 function capabilityPath(handle: FileHandle): string { return `/proc/self/fd/${handle.fd}`; }
-function assertDirectoryFacts(facts: Awaited<ReturnType<FileHandle["stat"]>>, label: string, path: string): void { if (!facts.isDirectory() || facts.isSymbolicLink()) failClosedDirectoryInventory(`${label} contains a symbolic link or non-directory.`, path); }
-function assertFileFacts(facts: Awaited<ReturnType<FileHandle["stat"]>>, expected: ExactDirectoryInventoryEntry, label: string, path: string): void { if (facts.size !== expected.byteLength) failClosedDirectoryInventory(`${label} entry is not the expected single-link regular file.`, path); assertRegularSingleLinkFacts(facts, label, path); }
-function assertRegularSingleLinkFacts(facts: Awaited<ReturnType<FileHandle["stat"]>>, label: string, path: string): void { if (!facts.isFile() || facts.isSymbolicLink() || facts.nlink !== 1 || facts.size > LIMITS.maxFileBytes) failClosedDirectoryInventory(`${label} entry is not the expected single-link regular file.`, path); }
-function assertSameFacts(left: Awaited<ReturnType<FileHandle["stat"]>>, right: Awaited<ReturnType<FileHandle["stat"]>>, label: string, path: string): void { if (left.dev !== right.dev || left.ino !== right.ino || left.size !== right.size || left.nlink !== right.nlink || left.mtimeMs !== right.mtimeMs || left.ctimeMs !== right.ctimeMs || right.isSymbolicLink()) ambiguous(`${label} changed while it was verified.`, path); }
+function assertDirectoryFacts(facts: FileFacts, label: string, path: string): void { if (!facts.isDirectory() || facts.isSymbolicLink()) failClosedDirectoryInventory(`${label} contains a symbolic link or non-directory.`, path); }
+function assertFileFacts(facts: FileFacts, expected: ExactDirectoryInventoryEntry, label: string, path: string): void { if (facts.size !== expected.byteLength) failClosedDirectoryInventory(`${label} entry is not the expected single-link regular file.`, path); assertRegularSingleLinkFacts(facts, label, path); }
+function assertRegularSingleLinkFacts(facts: FileFacts, label: string, path: string): void { if (!facts.isFile() || facts.isSymbolicLink() || facts.nlink !== 1 || facts.size > LIMITS.maxFileBytes) failClosedDirectoryInventory(`${label} entry is not the expected single-link regular file.`, path); }
+function assertSameFacts(left: FileFacts, right: FileFacts, label: string, path: string): void { if (left.dev !== right.dev || left.ino !== right.ino || left.size !== right.size || left.nlink !== right.nlink || left.mtimeMs !== right.mtimeMs || left.ctimeMs !== right.ctimeMs || right.isSymbolicLink()) ambiguous(`${label} changed while it was verified.`, path); }
 function assertIdentity(actual: OutputPathIdentity, expected: OutputPathIdentity, label: string, path: string): void { if (actual.dev !== expected.dev || actual.ino !== expected.ino) ambiguous(`${label} changed after Motion captured its identity.`, path); }
 function assertPriorDirectory(prior: ClosedDirectoryIdentity | undefined, actual: OutputPathIdentity, label: string, path: string): void { if (prior) assertIdentity(actual, prior.identity, `${label} directory`, path); }
 export function failClosedDirectoryInventory(message: string, path: string): never { throw new DerivedOutputPublicationError("derived_output_stage_invalid", message, path); }

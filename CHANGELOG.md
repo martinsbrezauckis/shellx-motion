@@ -3,7 +3,20 @@
 Released entries describe published capabilities and bugfixes. An unreleased entry describes the
 next source candidate until publication.
 
-## 0.2.68 — unreleased
+## 0.2.69 — 2026-12-11
+
+- Updated the browser automation dependency to Playwright 1.65.2 (Chromium 159). On macOS and Linux,
+  Motion uses the newest Chromium in the Playwright cache, so run `npx playwright-core install chromium`
+  again to replace an older cached browser. On Windows, Motion does not use the Playwright cache: it
+  uses an installed Google Chrome, or the browser named by `SHELLX_MOTION_BROWSER`.
+- `doctor` no longer tells Windows users to install a browser with `npx playwright-core install
+  chromium`, which Motion does not use on Windows; it now offers Google Chrome through winget or
+  Chocolatey.
+- On Windows, lease updates retry when another Motion process is reading the same lease, preserving
+  machine-wide job counting through brief contention.
+- Bugfixes.
+
+## 0.2.68 — 2026-10-11
 
 - Bugfixes.
 

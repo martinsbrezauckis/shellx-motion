@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -15,10 +16,15 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((path) => rm(path, { recursive: true, force: true })));
 });
 
+/**
+ * A fixture root whose own DACL the test sets. It lives under the run's private temp directory
+ * (scripts/public/vitest-setup-job-stores.ts keeps TEMP inside the admitted checkout on Windows)
+ * and not under USERPROFILE: a profile's DACL is host state this test does not control, and a
+ * profile that carries another principal's Modify ACE is correctly refused for every route that
+ * passes through it, which made the "accepts" case depend on the account's setup.
+ */
 async function ownedFixture(): Promise<string> {
-  const profile = process.env.USERPROFILE;
-  if (!profile) throw new Error("Native Windows test account did not expose USERPROFILE.");
-  const root = join(profile, `.shellx-motion-output-acl-${randomUUID()}`);
+  const root = join(tmpdir(), `.shellx-motion-output-acl-${randomUUID()}`);
   await mkdir(root, { recursive: true, mode: 0o700 });
   tempDirs.push(root);
   return root;

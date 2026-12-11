@@ -11,6 +11,7 @@ import {
 import { executeLayerSplit } from "./timeline-split-executor";
 import type { MotionDocument, MotionLayer } from "./types";
 import type { MotionGroupSplitInput, MotionGroupSplitResult } from "./motion-group-structural-types";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 /** Splits a group in its direct owner's time coordinates, recursively preserving child local time. */
 export function splitMotionGroupAtMs(motion: MotionDocument, input: MotionGroupSplitInput): MotionGroupSplitResult {
@@ -250,7 +251,7 @@ function allocateSplitId(existingIds: Set<string>, sourceId: string, atMs: numbe
     if (existingIds.has(requested)) throw new Error(`Motion layer id already exists: ${requested}.`);
     existingIds.add(requested); return requested;
   }
-  const base = `${sourceId}_split_${Math.round(atMs)}`.replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "") || "layer_split";
+  const base = trimEdgeRuns(`${sourceId}_split_${Math.round(atMs)}`.replace(/[^a-z0-9_-]+/gi, "_"), "_") || "layer_split";
   for (let suffix = 1; suffix < 10_000; suffix += 1) {
     const candidate = suffix === 1 ? base : `${base}_${suffix}`;
     if (!existingIds.has(candidate)) { existingIds.add(candidate); return candidate; }

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 import { loadMotionPackage } from "./package";
 import { extractMotionPackageArchive, writeMotionPackageArchive } from "./package-archive";
 
@@ -25,8 +25,7 @@ describe("package archive retained-entry validation", () => {
       replacementManifest.id = "pkg_replacement";
       await writeFile(join(replacementRoot, "manifest.json"), `${JSON.stringify(replacementManifest, null, 2)}\n`, "utf8");
 
-      const workspace = await createTrustedWorkspaceAnchor(tempRoot);
-      const { archived, extracted } = await withTrustedWorkspaceAnchor(workspace, async () => {
+      const { archived, extracted } = await withTestWorkspace(tempRoot, async () => {
         await expect(loadMotionPackage(replacementRoot)).resolves.toMatchObject({ manifest: { id: "pkg_replacement" } });
         const archived = await writeMotionPackageArchive({ packageRoot, archivePath, createdAt: "2026-08-29T08:00:00.000Z" }, {
           afterPackageLoaded: async () => await replacePackageRoot(packageRoot, replacementRoot, displacedRoot)
@@ -88,8 +87,7 @@ async function expectArchiveRefusal(
   workspaceRoot: string,
   message: string
 ): Promise<void> {
-  const workspace = await createTrustedWorkspaceAnchor(workspaceRoot);
-  await withTrustedWorkspaceAnchor(workspace, async () => {
+  await withTestWorkspace(workspaceRoot, async () => {
     await expect(writeMotionPackageArchive({ packageRoot, archivePath }, {
       afterPackageLoaded: async () => await replacePackageRoot(packageRoot, replacementRoot, displacedRoot)
     })).rejects.toThrow(message);

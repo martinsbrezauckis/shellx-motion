@@ -1,7 +1,7 @@
 {
   "private": true,
   "name": "shellx-motion",
-  "version": "0.2.68",
+  "version": "0.2.69",
   "description": "Local-first motion graphics and video rendering engine built to be driven by AI agents",
   "license": "MIT",
   "repository": {
@@ -114,12 +114,12 @@
     "contracts:check": "tsx scripts/public/generate-public-contracts.ts --check"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "@vitest/coverage-v8": "4.1.11",
+    "@types/node": "^24.19.5",
+    "@vitest/coverage-v8": "4.1.12",
     "playwright-core": "^1.57.0",
-    "tsx": "^4.20.0",
+    "tsx": "^4.23.15",
     "typescript": "^5.8.0",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "pnpm": {
     "overrides": {

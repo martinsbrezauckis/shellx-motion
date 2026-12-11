@@ -1401,7 +1401,14 @@ import { claimWorkbenchBootstrap } from "/workbench-session.js";
   }
 
   function safeFileToken(value) {
-    return String(value || "motion").toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "motion";
+    // Trim "-" runs from both edges with index scans. The regex `/^-+|-+$/g` is quadratic on a long
+    // leading run (CodeQL js/polynomial-redos); this static script cannot import the core helper.
+    const token = String(value || "motion").toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+    let start = 0;
+    let end = token.length;
+    while (start < end && token[start] === "-") start += 1;
+    while (end > start && token[end - 1] === "-") end -= 1;
+    return token.slice(start, end) || "motion";
   }
 
   async function choosePath(purpose, input, afterSelect) {

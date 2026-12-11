@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 import { copyReviewArtifacts } from "./review-bundle-artifact-admission";
 import { writeReviewBundle } from "./review-bundle";
 import type { ReviewBundleReceiptEntry } from "./review-bundle-types";
@@ -32,9 +32,8 @@ function outputReceipt(id: string, output: Record<string, unknown>): ReviewBundl
 
 async function inTrustedWorkspace(test: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), "shellx-motion-review-artifact-binding-"));
-  const anchor = await createTrustedWorkspaceAnchor(root);
   try {
-    await withTrustedWorkspaceAnchor(anchor, async () => await test(root));
+    await withTestWorkspace(root, async () => await test(root));
   } finally {
     await rm(root, { recursive: true, force: true });
   }

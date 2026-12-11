@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { trimEdgeRuns } from "@shellx-motion/core";
 
 export function injectBrowserCaptureBase(html: string, href: string): string {
   if (/<base\b/i.test(html)) return html;
@@ -15,7 +16,7 @@ export function packageRootBaseHref(packageRoot: string): string {
 }
 
 export function safeBrowserCaptureFileToken(value: string): string {
-  return value.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "capture";
+  return trimEdgeRuns(value.replace(/[^a-z0-9._-]+/gi, "-"), "-") || "capture";
 }
 
 function escapeAttribute(value: string): string {

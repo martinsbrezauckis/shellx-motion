@@ -112,7 +112,8 @@ import {
   type NetworkAddressResolver,
   type OperationReceipt,
   type ReceiptArtifact,
-  type SourceImportFetcher
+  type SourceImportFetcher,
+  trimEdgeRuns
 } from "@shellx-motion/core";
 import { annotatePlanWithArgumentContracts, dispatchDebugCommand, hasStableReceiptStoreCapability, rawPromptRetentionAdmissionError, recordReceiptFfprobeProvenance, reserveStableReceiptRoot, type BrowserFrameRenderer, type MotionDebugCommand, type ReceiptActor } from "@shellx-motion/debug-api";
 import { assertPackageEditSourceTree, commitPackageEdit } from "@shellx-motion/debug-api/internal/package-edit-transaction";
@@ -4376,7 +4377,7 @@ function readPositiveInteger(value: unknown, path: string): number {
 }
 
 function safeFileToken(value: string): string {
-  return value.replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "") || "sample";
+  return trimEdgeRuns(value.replace(/[^a-z0-9_-]+/gi, "-"), "-") || "sample";
 }
 
 async function renderBatchCommand(argv: string[], options: RunCliOptions = {}): Promise<CliResult> {

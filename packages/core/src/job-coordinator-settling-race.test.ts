@@ -182,11 +182,22 @@ async function inWorkspace<T>(root: string, operation: () => Promise<T>): Promis
   return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
 }
 
-async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean): Promise<T> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+/**
+ * Poll until `predicate` holds, bounded by a wall-clock deadline rather than a number of polls.
+ *
+ * The coordinator settles from background work (lease release, record and event writes) whose
+ * latency follows machine load, while each poll is a cheap read, so a fixed count of 2 ms polls
+ * allowed well under a second however slow that work was and could fail on a busy host. The
+ * deadline stays under the package's 45 s test timeout, so a real hang still reports the last answer.
+ */
+async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean, timeoutMs = 30_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
     const value = await read();
     if (predicate(value)) return value;
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out after ${timeoutMs} ms waiting for settling-race state; last answer: ${JSON.stringify(value)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error("Timed out waiting for settling-race state.");
 }

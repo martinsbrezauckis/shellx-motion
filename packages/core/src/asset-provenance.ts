@@ -1,3 +1,4 @@
+import { trimEdgeRuns } from "./trim-edge-runs";
 export type GeneratedAssetRoute = "codex-subscription-cli" | "grok-build-cli" | "bundled-sample";
 export type GeneratedAssetStatus = "available" | "planned" | "failed";
 
@@ -138,5 +139,5 @@ function isPositiveInteger(value: unknown): value is number {
 }
 
 function slugPart(value: string): string {
-  return value.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase();
+  return trimEdgeRuns(value.replace(/[^a-zA-Z0-9]+/g, "_"), "_").toLowerCase();
 }

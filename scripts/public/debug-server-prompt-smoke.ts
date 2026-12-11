@@ -19,10 +19,17 @@ const server = await startMotionDebugServer({
   port: 0,
   grantedTier: "edit_motion",
   context: {
+    // Stateless POST /rpc calls carry no connection principal, and receipt reads are owner-scoped:
+    // a direct HTTP host must configure the trusted caller id that stamps and reads its receipts.
+    callerId: "debug-server-prompt-smoke",
     scratchRoot: outDir,
     receiptsRoot,
     authoringInputRoots: [packageRoot, outDir],
     authoringOutputRoots: [outDir],
+    // A server transport is a privilege boundary: it refuses any render path the host did not
+    // declare. The prompt run reads the fixture and its patched copy, and writes the preview.
+    renderPackageRoots: [packageRoot, outDir],
+    renderOutputRoots: [outDir],
     promptRuntime: {
       runPrompt: async (input) => ({
         ok: true as const,

@@ -11,10 +11,15 @@
  *      `jobId` is caller-facing and may repeat, while the nonce makes the mutable lease unique.
  *   2. It then lists every live lease and sorts them by (admitted, startedAt, jobId, runNonce) —
  *      a total order every process computes identically from the same directory.
- *   3. It admits itself only if its own rank is below the concurrency limit; otherwise it removes
- *      its lease and retries. On success it marks its own lease admitted before returning.
- * Two processes racing therefore reach the same conclusion about who goes first without ever
- * needing mutual exclusion, and a crash cannot leave a lock held.
+ *   3. It promotes itself only if its own rank is below the concurrency limit, by marking its own
+ *      lease admitted. Otherwise it removes its lease (or keeps it, visibly pending) and retries.
+ *   4. It then lists the directory again and keeps the slot only if fewer than `limit` OTHER leases
+ *      are admitted. If not, it demotes itself and retries.
+ * Steps 2 and 3 alone are a snapshot followed by a write, and nothing makes them atomic: two
+ * processes could each rank themselves first on snapshots that predate the other's promotion and
+ * both promote, while both receipts said `machineWide: true`. Step 4 closes that without a lock; the
+ * argument, and why a lock was rejected, are in job-lease-admission.ts. A promoter that dies is
+ * reaped by the ordinary liveness rule, so nothing can stay held.
  *
  * Sorting holders ahead of pending claims is what makes this converge rather than merely look
  * fair: without it a late claim whose jobId sorted lower would out-rank work that is already
@@ -32,15 +37,15 @@
  * Dependencies: node:fs only. Primary caller: `LocalMotionJobGovernor` in job-governor.ts.
  */
 import { rm } from "node:fs/promises";
-import { homedir, tmpdir, userInfo } from "node:os";
-import { join } from "node:path";
 
+import { isMotionJobLeaseRun, orderMotionJobLeaseAdmissions } from "./job-lease-admission";
+import { defaultMotionJobLeaseRoot } from "./job-lease-root";
 import {
-  compareMotionJobLeaseRunNonce,
   isMotionJobLeaseRunNonce,
   mintMotionJobLeaseRun,
   MotionJobLeaseRunStorage,
   readMotionJobLeaseRecord,
+  readMotionJobLeaseRecordSettling,
   type MotionJobLeaseRun,
   writeMotionJobLeaseJsonAtomic
 } from "./job-lease-run-storage";
@@ -49,6 +54,7 @@ import type { MotionJobFrameLane } from "./job-frame-lane";
 import type { MotionJobLeaseRecord } from "./job-lease-types";
 import { sha256 } from "./lifecycle-envelope-validation";
 
+export { defaultMotionJobLeaseRoot, defaultMotionRuntimeRoot } from "./job-lease-root";
 export type { MotionJobLeaseRun } from "./job-lease-run-storage";
 export type { MotionJobLeaseRecord } from "./job-lease-types";
 
@@ -82,43 +88,6 @@ export interface LeaseClaimResult {
   /** The per-run capability for lifecycle operations, or null when coordination is unavailable. */
   run: MotionJobLeaseRun | null;
 }
-
-/**
- * Where per-user runtime state lives.
- *
- * Per-user rather than machine-wide on purpose: a shared location would need a permissions model
- * and is a security-boundary decision. `XDG_RUNTIME_DIR` is preferred because it is already
- * user-private and cleaned on logout; the fallbacks keep Windows and bare containers working.
- */
-export function defaultMotionJobLeaseRoot(env: NodeJS.ProcessEnv = process.env): string {
-  const explicit = env.SHELLX_MOTION_LEASE_ROOT?.trim();
-  if (explicit) return explicit;
-  return join(defaultMotionRuntimeRoot(env), "job-leases");
-}
-
-/** One verified per-user parent for every default Motion runtime store. */
-export function defaultMotionRuntimeRoot(env: NodeJS.ProcessEnv = process.env): string {
-  const explicit = env.SHELLX_MOTION_RUNTIME_ROOT?.trim();
-  if (explicit) return explicit;
-  const xdg = env.XDG_RUNTIME_DIR?.trim();
-  if (xdg) return join(xdg, "shellx-motion");
-  const localAppData = env.LOCALAPPDATA?.trim();
-  if (localAppData) return join(localAppData, "shellx-motion");
-  // Namespaced by user and admitted as a private directory before any child store is used.
-  return join(tmpdir(), `shellx-motion-${safeUserToken()}`);
-}
-
-function safeUserToken(): string {
-  try {
-    const info = userInfo();
-    if (typeof info.uid === "number" && info.uid >= 0) return String(info.uid);
-    if (info.username) return info.username.replace(/[^a-z0-9_-]+/gi, "-");
-  } catch {
-    // userInfo throws on some restricted containers; fall through to the home-path token.
-  }
-  return homedir().replace(/[^a-z0-9_-]+/gi, "-").slice(-32) || "shared";
-}
-
 
 /**
  * Coordinates admission across every Motion process belonging to one user.
@@ -172,11 +141,19 @@ export class MotionJobLeaseDirectory {
     run?: MotionJobLeaseRun;
   }): Promise<MotionJobLeaseRun | null> {
     if (this.degraded) return null;
+    // Updating an existing run is a read-modify-write of its record, so it queues behind any other
+    // write to that run. Publishing a new run touches a directory nobody else knows yet.
+    const run = input.run;
+    return run ? await this.runs.serialize(run, () => this.announceNow(input)) : await this.announceNow(input);
+  }
+
+  private async announceNow(input: Parameters<MotionJobLeaseDirectory["announce"]>[0]): Promise<MotionJobLeaseRun | null> {
     const now = this.now();
     const run = input.run ?? mintMotionJobLeaseRun(input.jobId);
     if (run.jobId !== input.jobId || !isMotionJobLeaseRunNonce(run.runNonce)) return null;
     try {
-      await this.runs.assertCurrent();
+      // No separate root check here: readRunLease (an update) or publish (a new run) re-checks the
+      // root immediately before it touches it.
       // Re-announcing a job (pending -> running) must NOT reset its request time. `startedAtMs` is
       // when the job asked for capacity, and `queueWaitMs` is derived as admittedAtMs - startedAtMs;
       // recomputing it on promotion made every live queued job report a queue wait of 0 and a
@@ -233,8 +210,10 @@ export class MotionJobLeaseDirectory {
   /**
    * Try to take a machine-wide slot.
    *
-   * Writes this caller's lease, then decides by rank. On any filesystem failure the caller is
-   * admitted with `machineWide: false` rather than blocked — see the safety posture above.
+   * Ranks this caller against the live leases, promotes it if it is within `limit`, then verifies
+   * that fewer than `limit` other leases are admitted and demotes itself if not (see the numbered
+   * steps above). On any filesystem failure the caller is admitted with `machineWide: false` rather
+   * than blocked — see the safety posture above.
    *
    * `retainPending` keeps a losing claim's lease on disk as a visible pending job instead of
    * removing it. It never keeps a *slot* — an unadmitted lease always sorts behind every holder —
@@ -267,66 +246,96 @@ export class MotionJobLeaseDirectory {
     if (!record || record.jobId !== input.jobId || record.runNonce !== run.runNonce) {
       return { admitted: false, machineWide: true, observed: 0, rank: null, run };
     }
-    const now = this.now();
-    let allLive: MotionJobLeaseRecord[];
+    let live: MotionJobLeaseRecord[];
     try {
-      allLive = await this.readLiveLeases();
+      live = orderMotionJobLeaseAdmissions(await this.readLiveLeases());
     } catch {
       this.degraded = true;
       return { admitted: true, machineWide: false, observed: 0, rank: null, run: null };
     }
-    // Host jobs are reporting records, not admissions: one `shellx-motion render` is a host job PLUS the
-    // several governed operations it performs, and counting the reporting record against capacity
-    // would let a progress entry block the very work it describes. Observed directly — two host
-    // jobs filled a cap of two, and every real render then waited out its queue deadline.
-    const live = allLive.filter((entry) => entry.visibility !== "host");
-    // The total order every process derives identically from the same directory. Holders first,
-    // then oldest request, jobId and run nonce — the last three break ties without a coordinator.
-    live.sort((left, right) =>
-      Number(right.admitted) - Number(left.admitted)
-      || left.startedAtMs - right.startedAtMs
-      || (left.jobId < right.jobId ? -1 : left.jobId > right.jobId ? 1 : 0)
-      || compareMotionJobLeaseRunNonce(left.runNonce, right.runNonce));
-    const rank = live.findIndex((entry) => entry.jobId === run.jobId && entry.runNonce === run.runNonce);
+    const rank = live.findIndex((entry) => isMotionJobLeaseRun(entry, run));
     // A missing own lease means someone reaped it as stale mid-claim; treat as not admitted.
     if (rank < 0) {
       await this.release(run);
       return { admitted: false, machineWide: true, observed: live.length, rank: null, run };
     }
-    if (rank < input.limit) {
-      // Publish the promotion before returning, so any process reading next sees a holder rather
-      // than a pending claim it might out-rank.
-      record.admitted = true;
-      record.admittedAtMs = now;
-      try {
-        await writeMotionJobLeaseJsonAtomic(this.runs.recordPath(run), record, this.pid);
-      } catch {
-        this.degraded = true;
-        return { admitted: true, machineWide: false, observed: live.length, rank, run: null };
-      }
-      return { admitted: true, machineWide: true, observed: live.length, rank, run };
-    }
+    if (rank < input.limit) return await this.promote(run, input.limit, input.retainPending === true, live.length, rank);
     // The lease stays only when the caller asked to remain visible while waiting. It holds no slot
     // either way; the difference is whether a host can see that the job still exists.
     if (!input.retainPending) await this.release(run);
     return { admitted: false, machineWide: true, observed: live.length, rank, run };
   }
 
+  /**
+   * Publish this claim as a holder, then prove the cap still holds (steps 3 and 4 above).
+   *
+   * Publishing first is what makes the proof work: any process listing the directory after this
+   * returns sees a holder rather than a pending claim it might out-rank. A claim that finds the cap
+   * already full demotes itself and reports not-admitted; `retainPending` decides whether its lease
+   * stays visible as pending. A filesystem failure at either step degrades to process-local counting
+   * and says so, exactly as before: an unusable directory is reported, never hidden.
+   */
+  private async promote(run: MotionJobLeaseRun, limit: number, retainPending: boolean, observed: number, rank: number): Promise<LeaseClaimResult> {
+    const uncoordinated: LeaseClaimResult = { admitted: true, machineWide: false, observed, rank, run: null };
+    try {
+      if (!(await this.setAdmission(run, true))) return { admitted: false, machineWide: true, observed, rank: null, run };
+    } catch {
+      this.degraded = true;
+      return uncoordinated;
+    }
+    let verified: MotionJobLeaseRecord[];
+    try {
+      verified = orderMotionJobLeaseAdmissions(await this.readLiveLeases());
+    } catch {
+      this.degraded = true;
+      return uncoordinated;
+    }
+    const own = verified.findIndex((entry) => isMotionJobLeaseRun(entry, run));
+    // Reaped between publishing and verifying: this run holds nothing.
+    if (own < 0) return { admitted: false, machineWide: true, observed: verified.length, rank: null, run };
+    const others = verified.filter((entry, index) => index !== own && entry.admitted).length;
+    if (others < limit) return { admitted: true, machineWide: true, observed, rank, run };
+    try {
+      await this.setAdmission(run, false);
+    } catch {
+      this.degraded = true;
+      return uncoordinated;
+    }
+    if (!retainPending) await this.release(run);
+    return { admitted: false, machineWide: true, observed: verified.length, rank: others, run };
+  }
+
+  /** Mark a run admitted or waiting, from the record as it is now rather than as it was when the claim began. */
+  private async setAdmission(run: MotionJobLeaseRun, admitted: boolean): Promise<boolean> {
+    return await this.runs.serialize(run, async () => {
+      const record = await this.readRunLease(run);
+      if (!record) return false;
+      record.admitted = admitted;
+      if (admitted) record.admittedAtMs = this.now();
+      else delete record.admittedAtMs;
+      await writeMotionJobLeaseJsonAtomic(this.runs.recordPath(run), record, this.pid);
+      return true;
+    });
+  }
+
   /** Refresh a held lease so other processes do not reap it as abandoned. */
   async heartbeat(run: MotionJobLeaseRun | string): Promise<void> {
     if (this.degraded) return;
     try {
-      await this.runs.assertCurrent();
-      const record = typeof run === "string"
-        ? await this.readLegacyLease(run)
-        : await this.readRunLease(run);
-      if (!record) return;
-      record.heartbeatAtMs = this.now();
-      await writeMotionJobLeaseJsonAtomic(
-        typeof run === "string" ? this.runs.legacyRecordPath(run) : this.runs.recordPath(run),
-        record,
-        this.pid
-      );
+      // Queued behind any promotion of the same run: a heartbeat that read "pending" must not write
+      // it back over a promotion that landed in between. The read re-checks the root first.
+      await this.runs.serialize(run, async () => {
+        const record = typeof run === "string"
+          ? await this.readLegacyLease(run)
+          : await this.readRunLease(run);
+        if (!record) return;
+        record.heartbeatAtMs = this.now();
+        await writeMotionJobLeaseJsonAtomic(
+          typeof run === "string" ? this.runs.legacyRecordPath(run) : this.runs.recordPath(run),
+          record,
+          this.pid
+        );
+      });
     } catch {
       // A failed heartbeat is survivable: the lease ages out and other processes proceed.
     }
@@ -343,7 +352,7 @@ export class MotionJobLeaseDirectory {
   async release(run: MotionJobLeaseRun | string): Promise<void> {
     if (this.degraded) return;
     try {
-      await this.runs.assertCurrent();
+      // Each read below re-checks the root first; runs.release re-checks it again before removal.
       if (typeof run === "string") {
         const existing = await this.readLegacyLease(run);
         if (!existing || existing.jobId !== run) return;
@@ -360,11 +369,16 @@ export class MotionJobLeaseDirectory {
     }
   }
 
-  /** Live leases held anywhere on this machine by this user, newest reap applied. */
+  /**
+   * Live leases held anywhere on this machine by this user, newest reap applied.
+   *
+   * The root's retained identity is re-checked once, by `readLive` before it lists. A second check
+   * here ran back to back with it; on Windows each check is a PowerShell DACL query, and every
+   * claim lists twice, so the duplicate measurably lengthened contended admission.
+   */
   async readLiveLeases(): Promise<MotionJobLeaseRecord[]> {
-    await this.runs.assertCurrent();
     const cutoff = this.now() - LEASE_STALE_AFTER_MS;
-    return this.runs.readLive((path) => readMotionJobLeaseRecord(path, UNATTRIBUTED_CALLER_ID), (record) => record.heartbeatAtMs < cutoff || !this.isProcessAlive(record.pid));
+    return this.runs.readLive((path) => readMotionJobLeaseRecordSettling(path, UNATTRIBUTED_CALLER_ID), (record) => record.heartbeatAtMs < cutoff || !this.isProcessAlive(record.pid));
   }
 
   /**

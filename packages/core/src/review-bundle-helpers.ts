@@ -1,5 +1,6 @@
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { compareCodeUnits } from "./canonical-json";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export function isPathInsideOrEqual(parent: string, candidate: string): boolean {
   const relation = relative(resolve(parent), resolve(candidate));
@@ -22,7 +23,7 @@ export function sameReviewInputHashes(left: Record<string, string>, right: Recor
 }
 
 export function safeReviewToken(value: string): string {
-  return value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "artifact";
+  return trimEdgeRuns(value.toLowerCase().replace(/[^a-z0-9_-]+/g, "-"), "-") || "artifact";
 }
 
 export function escapeReviewHtml(value: string): string {

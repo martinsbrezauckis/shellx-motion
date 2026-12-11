@@ -39,15 +39,18 @@ async function coordinator() {
   return { root, leases, records, eventsRoot, identityClaims, jobs };
 }
 
-async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean): Promise<T> {
-  const deadline = Date.now() + 5_000;
-  while (true) {
+// Same bound as the sibling coordinator suites: settling follows machine load, so a 5 s budget failed
+// under a parallel typecheck. 30 s stays under the 45 s test timeout and reports the last answer.
+async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean, timeoutMs = 30_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
     const value = await read();
     if (predicate(value)) return value;
-    if (Date.now() >= deadline) break;
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    if (Date.now() >= deadline) {
+      throw new Error(`Timed out after ${timeoutMs} ms waiting for coordinator state; last answer: ${JSON.stringify(value)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error("Timed out waiting for coordinator state.");
 }
 
 async function settleSuccessfulJob(jobs: MotionJobCoordinator, jobId: string, callerId: string): Promise<void> {

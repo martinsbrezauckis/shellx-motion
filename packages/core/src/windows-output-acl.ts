@@ -4,13 +4,11 @@
  * Node exposes directory identity on Windows but not the DACL that decides which principals can
  * replace a child through that directory.  The static PowerShell query below reads the raw DACL
  * as SIDs and access masks; no caller ACL is changed.  Unsupported or unreadable descriptors are
- * refusals because a portable pathname recheck cannot make their authority safe.
+ * refusals because a portable pathname recheck cannot make their authority safe.  How that query is
+ * executed (a warm long-lived helper, or the original one-shot spawn) is windows-output-acl-query.ts.
  */
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { resolveWindowsSystemExecutable } from "./windows-system-executable";
+import { queryWindowsOutputAclJson } from "./windows-output-acl-query";
 
-const execFileAsync = promisify(execFile);
 const SYSTEM_SID = "S-1-5-18";
 const ADMINISTRATORS_SID = "S-1-5-32-544";
 const CREATOR_OWNER_SID = "S-1-3-0";
@@ -117,14 +115,7 @@ export function evaluateWindowsOutputAcl(snapshot: WindowsOutputAclSnapshot, opt
 
 async function inspectWindowsOutputAcls(paths: readonly string[]): Promise<WindowsOutputAclSnapshot[]> {
   try {
-    const { stdout } = await execFileAsync(resolveWindowsSystemExecutable("powershell"), ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", WINDOWS_OUTPUT_ACL_SCRIPT], {
-      encoding: "utf8",
-      windowsHide: true,
-      timeout: 15_000,
-      maxBuffer: 1024 * 1024,
-      env: { ...process.env, SHELLX_MOTION_OUTPUT_ACL_PATHS: JSON.stringify(paths) }
-    });
-    return parseWindowsOutputAclSnapshots(stdout, paths.length);
+    return parseWindowsOutputAclSnapshots(await queryWindowsOutputAclJson(paths), paths.length);
   } catch (error) {
     if (error instanceof WindowsOutputAclError) throw error;
     const message = error instanceof Error ? error.message : String(error);
@@ -227,13 +218,3 @@ function validSnapshot(snapshot: WindowsOutputAclSnapshot): boolean {
     && typeof snapshot.daclProtected === "boolean"
     && snapshot.aces.length <= 1_024;
 }
-
-const WINDOWS_OUTPUT_ACL_SCRIPT = [
-  "$ErrorActionPreference='Stop'",
-  "$sections=[Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner",
-  "$currentSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value",
-  "$paths=ConvertFrom-Json -InputObject $env:SHELLX_MOTION_OUTPUT_ACL_PATHS",
-  "$results=@()",
-  "foreach($path in @($paths)){$item=Get-Item -LiteralPath $path -Force;if(-not $item.PSIsContainer){throw 'Output ACL target is not a directory'};$security=$item.GetAccessControl($sections);$raw=New-Object Security.AccessControl.RawSecurityDescriptor($security.GetSecurityDescriptorBinaryForm(),0);$aces=@();if($null -ne $raw.DiscretionaryAcl){foreach($ace in $raw.DiscretionaryAcl){$qualified=$ace -as [Security.AccessControl.QualifiedAce];$aces+=[pscustomobject]@{type=$ace.AceType.ToString();sid=if($null -eq $qualified){$null}else{$qualified.SecurityIdentifier.Value};accessMask=if($null -eq $qualified){0}else{[int64]$qualified.AccessMask};aceFlags=[int]$ace.AceFlags}}};$owner=$security.GetOwner([Security.Principal.SecurityIdentifier]);$results+=[pscustomobject]@{currentSid=$currentSid;ownerSid=if($null -eq $owner){$null}else{$owner.Value};daclPresent=($null -ne $raw.DiscretionaryAcl);daclProtected=$security.AreAccessRulesProtected;aces=$aces}}",
-  "ConvertTo-Json -InputObject @($results) -Compress -Depth 4"
-].join("; ");

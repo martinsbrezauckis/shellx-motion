@@ -33,6 +33,7 @@ import {
   type PublicationCommitUncertainEvidence
 } from "./publication-commit-uncertainty";
 import { assertClosedDirectoryInventoryAvailable } from "./closed-directory-inventory-observe";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export class OutputDirectoryTransactionError extends Error {
   constructor(message: string, readonly path: string) {
@@ -278,5 +279,5 @@ function transactionError(error: unknown, path: string): OutputDirectoryTransact
 }
 
 function safeToken(value: string): string {
-  return value.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "output";
+  return trimEdgeRuns(value.replace(/[^a-z0-9._-]+/gi, "-"), "-") || "output";
 }

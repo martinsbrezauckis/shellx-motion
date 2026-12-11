@@ -16,13 +16,13 @@ const workflows = new Map([
   ["SBOM", ".github/workflows/sbom.yml"]
 ]);
 const expectedActionPins = new Map([
-  ["actions/checkout", "11d5960a326750d5838078e36cf38b85af677262"],
-  ["pnpm/action-setup", "b906affcce14559ad1aafd4ab0e942779e9f58b1"],
-  ["actions/setup-node", "49933ea5288caeca8642d1e84afbd3f7d6820020"],
-  ["actions/upload-artifact", "b7c566a772e6b6bfb58ed0dc250532a479d7789f"],
-  ["actions/dependency-review-action", "a1d282b36b6f3519aa1f3fc636f609c47dddb294"],
-  ["github/codeql-action/init", "37f2634a92ba38a0926ef79a0748ac8ae7d95ab2"],
-  ["github/codeql-action/analyze", "37f2634a92ba38a0926ef79a0748ac8ae7d95ab2"]
+  ["actions/checkout", "3d3c42e5aac5ba805825da76410c181273ba90b1"],
+  ["pnpm/action-setup", "73e46992e05b19abd31f2f3c20e0e7370d762115"],
+  ["actions/setup-node", "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"],
+  ["actions/upload-artifact", "cf430e030ddbb5b0abf93d22962f4752f3646cd9"],
+  ["actions/dependency-review-action", "bbc44d14a204704ccc493733616cd1e93a0321ec"],
+  ["github/codeql-action/init", "819595899d1cfe1cc8699600736abce75d59edb3"],
+  ["github/codeql-action/analyze", "819595899d1cfe1cc8699600736abce75d59edb3"]
 ]);
 
 const failures = [];

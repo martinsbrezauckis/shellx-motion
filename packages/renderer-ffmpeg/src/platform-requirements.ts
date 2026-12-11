@@ -31,9 +31,9 @@ import {
 import { boundedVersion, redactedDetail } from "./report-redaction.js";
 import {
   MOTION_TOOL_ABSENT_PROBLEM,
-  MOTION_TOOL_BROKEN_PROBLEM,
   MOTION_TOOL_OVERRIDE_ENV_VAR,
   MOTION_TOOL_REQUIRED_FOR_TEXT,
+  motionToolBrokenProblem,
   motionToolDownloadUrl,
   motionToolInstallOptions,
   type MotionToolInstallOption
@@ -192,7 +192,7 @@ export function motionToolReport(probe: MotionToolProbeResult, platform: NodeJS.
     ?? (probe.status === "missing"
       ? MOTION_TOOL_ABSENT_PROBLEM[probe.tool]
       : probe.status === "broken"
-        ? MOTION_TOOL_BROKEN_PROBLEM[probe.tool]
+        ? motionToolBrokenProblem(probe.tool, platform)
         : undefined);
   const problem = baseProblem
     ? [baseProblem, ...(probe.notes ?? [])].join(" ")

@@ -1,6 +1,6 @@
 import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
-import { OutputPathTopology, OutputPathTopologyError, PublicationCommitUncertainError } from "@shellx-motion/core";
+import { OutputPathTopology, OutputPathTopologyError, PublicationCommitUncertainError, trimEdgeRuns } from "@shellx-motion/core";
 import { PackageEditTransactionError } from "./package-edit-transaction-error.js";
 import { assertPackageEditClosedInventoryAvailable, PackageEditClosedInventory, type PackageEditClosedInventoryMode } from "./package-edit-closed-inventory.js";
 
@@ -341,7 +341,7 @@ function isExistingPathError(error: unknown): boolean {
 }
 
 function safeToken(value: string): string {
-  return value.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "package";
+  return trimEdgeRuns(value.replace(/[^a-z0-9._-]+/gi, "-"), "-") || "package";
 }
 
 function outputIdentity(identity: PathIdentity): { dev: number; ino: number } { return { dev: Number(identity.dev), ino: Number(identity.ino) }; }

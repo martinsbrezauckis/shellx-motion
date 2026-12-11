@@ -35,6 +35,7 @@ import { SCHEMAS } from "./validate-schemas";
 import { validatePlatformVerificationEvidenceFields } from "./validate-platform-verification";
 import { validateSupportBundleDocument } from "./support-bundle-validation";
 import { inspectStrictLinearSrgbSdrFinalReceipt } from "./strict-linear-srgb-sdr-receipt";
+import { trimEdgeRuns } from "./trim-edge-runs";
 export type SchemaName =
   | "motion"
   | "packageManifest"
@@ -1873,7 +1874,7 @@ function validateFiniteNumberRange(
 }
 
 function slugScriptedFrameId(value: string): string {
-  const slug = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return slug || "untitled";
 }
 
@@ -1915,7 +1916,7 @@ function validateDataRows(
 }
 
 function slugDataRowId(value: string): string {
-  const slug = value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const slug = trimEdgeRuns(value.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return slug || "row";
 }
 

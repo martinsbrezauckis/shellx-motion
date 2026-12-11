@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { arch, hostname, platform, release } from "node:os";
 import { fileURLToPath } from "node:url";
+import { platformVerificationCommandContract } from "../../packages/core/src/index";
 import { dispatchDebugCommand } from "../../packages/debug-api/src/index";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -17,8 +18,13 @@ const renderPath = join(renderOutDir, "render.frame.png");
 const supportOutDir = join(outDir, "support");
 const reviewOutDir = join(outDir, "review");
 const connectorOutDir = join(outDir, "connector");
-const connectorSelectionPath = join(connectorOutDir, "canvas-selection.json");
+// The connector refuses an input that sits inside its own output directory.
+const connectorInputDir = join(outDir, "connector-input");
+const connectorSelectionPath = join(connectorInputDir, "canvas-selection.json");
 const evidenceHostId = "local-evidence";
+// Receipt stores are owner-scoped: a direct host must configure the trusted caller id that stamps the
+// receipts it persists and that later reads them back. Ownerless receipts are invisible to every reader.
+const callerId = "evidence-surfaces-smoke";
 
 await rm(outDir, { recursive: true, force: true });
 await mkdir(receiptsRoot, { recursive: true });
@@ -34,6 +40,7 @@ const previewResult = await dispatchDebugCommand(
   },
   {
     tier: "render_motion",
+    callerId,
     scratchRoot: outDir,
     receiptsRoot
   }
@@ -59,6 +66,7 @@ const renderResult = await dispatchDebugCommand(
   },
   {
     tier: "render_motion",
+    callerId,
     scratchRoot: outDir,
     receiptsRoot
   }
@@ -67,6 +75,7 @@ assert(renderResult.ok, `motion.render.final failed: ${JSON.stringify(renderResu
 await stat(renderPath);
 
 await mkdir(connectorOutDir, { recursive: true });
+await mkdir(connectorInputDir, { recursive: true });
 await writeJson(connectorSelectionPath, animatedCanvasSelection());
 const connectorResult = await dispatchDebugCommand(
   "motion.connector.canvas_to_cut",
@@ -79,8 +88,12 @@ const connectorResult = await dispatchDebugCommand(
   },
   {
     tier: "write_local",
+    callerId,
     scratchRoot: outDir,
-    receiptsRoot
+    receiptsRoot,
+    // The P2B connector refuses to run without host-approved authoring roots.
+    authoringInputRoots: [connectorInputDir],
+    authoringOutputRoots: [connectorOutDir]
   }
 );
 assert(connectorResult.ok, `motion.connector.canvas_to_cut failed: ${JSON.stringify(connectorResult, null, 2)}`);
@@ -91,6 +104,18 @@ const connectorRenderedMediaPath = readObjectField(connectorRender, "outputPath"
 assert(typeof connectorRenderedMediaPath === "string", "connector rendered media path missing");
 await stat(connectorRenderedMediaPath);
 
+// A synthetic passing host receipt. The receipt schema requires a toolchain record and a command
+// summary, and the panels only count a receipt whose command list is the build's complete declared
+// plan, so derive it from that plan instead of listing a few commands by hand.
+const platformCommands = platformVerificationCommandContract().map((command) => ({
+  id: command.id,
+  command: command.command,
+  required: command.required,
+  status: "passed",
+  durationMs: 1,
+  exitCode: 0,
+  signal: null
+}));
 const platformReceipt = {
   schema: "shellx-motion/platform-verification@1",
   status: "passed",
@@ -103,6 +128,7 @@ const platformReceipt = {
     release: release(),
     node: process.version
   },
+  toolchain: { status: "verified", exact: true, bundledCodecs: false },
   hostMatrix: {
     required: [evidenceHostId],
     current: evidenceHostId,
@@ -115,27 +141,24 @@ const platformReceipt = {
   repoRoot,
   startedAt: "2026-07-03T00:00:02.000Z",
   finishedAt: "2026-07-03T00:00:03.000Z",
-  commands: [
-    { id: "typecheck", command: ["pnpm", "typecheck"], required: true, category: "core", status: "passed", durationMs: 1 },
-    { id: "test", command: ["pnpm", "test"], required: true, category: "core", status: "passed", durationMs: 1 },
-    { id: "evidence-surfaces:smoke", command: ["pnpm", "run", "evidence-surfaces:smoke"], required: true, category: "agent", status: "passed", durationMs: 1 },
-    { id: "render-alpha:smoke", command: ["pnpm", "run", "render-alpha:smoke"], required: true, category: "render", status: "passed", durationMs: 1 }
-  ]
+  commandSummary: { total: platformCommands.length, passed: platformCommands.length, failed: 0, skipped: 0, skippedByKind: {} },
+  commands: platformCommands
 };
 await writeJson(join(receiptsRoot, "linux.platform.json"), platformReceipt);
 
 const receiptsPanel = await dispatchDebugCommand(
   "motion.receipts.panel",
   { receiptsRoot, limit: 10 },
-  { tier: "read_motion", receiptsRoot }
+  { tier: "read_motion", callerId, receiptsRoot }
 );
 assert(receiptsPanel.ok, `motion.receipts.panel failed: ${JSON.stringify(receiptsPanel, null, 2)}`);
 assertVisibleField(receiptsPanel.visibleState, "panel", "receipts");
 assertNumberAtLeast(readObjectField(receiptsPanel.visibleState, "receiptCount", "receiptsPanel.visibleState"), 2, "receiptsPanel.receiptCount");
 assertNumberAtLeast(readObjectField(receiptsPanel.visibleState, "artifactCount", "receiptsPanel.visibleState"), 1, "receiptsPanel.artifactCount");
 const receiptsPanelPayload = readObject(receiptsPanel.result, "receiptsPanel.result");
+// The connector records its Canvas input as hash-only `inputEvidence`, never as a `canvas_selection`
+// artifact, so the caller's input path does not leak into the receipt.
 assertArtifactRoles(readArray(readObjectField(receiptsPanelPayload, "artifacts", "receiptsPanel.artifacts")), [
-  "canvas_selection",
   "rendered_media",
   "cut_plan",
   "connector_receipt"
@@ -144,7 +167,7 @@ assertArtifactRoles(readArray(readObjectField(receiptsPanelPayload, "artifacts",
 const platformPanel = await dispatchDebugCommand(
   "motion.platform.verification.panel",
   { receiptsRoot, requiredHosts: [evidenceHostId] },
-  { tier: "read_motion", receiptsRoot }
+  { tier: "read_motion", callerId, receiptsRoot }
 );
 assert(platformPanel.ok, `motion.platform.verification.panel failed: ${JSON.stringify(platformPanel, null, 2)}`);
 assertVisibleField(platformPanel.visibleState, "operation", "platform.verification.panel");
@@ -153,7 +176,7 @@ assertVisibleField(platformPanel.visibleState, "status", "passed");
 const exportPanel = await dispatchDebugCommand(
   "motion.export.panel",
   { receiptsRoot, requiredHosts: [evidenceHostId] },
-  { tier: "read_motion", receiptsRoot }
+  { tier: "read_motion", callerId, receiptsRoot }
 );
 assert(exportPanel.ok, `motion.export.panel failed: ${JSON.stringify(exportPanel, null, 2)}`);
 assertVisibleField(exportPanel.visibleState, "panel", "export");
@@ -187,7 +210,7 @@ assert(actionIds.includes("motion.review.html.bundle"), "actions panel missing m
 const supportBundle = await dispatchDebugCommand(
   "motion.support.bundle",
   { packageRoot, outDir: supportOutDir, receiptsRoot },
-  { tier: "write_local", scratchRoot: outDir, receiptsRoot }
+  { tier: "write_local", callerId, scratchRoot: outDir, receiptsRoot }
 );
 assert(supportBundle.ok, `motion.support.bundle failed: ${JSON.stringify(supportBundle, null, 2)}`);
 const supportPath = join(supportOutDir, "support-bundle.json");
@@ -206,7 +229,7 @@ assert(
 const reviewBundle = await dispatchDebugCommand(
   "motion.review.html.bundle",
   { packageRoot, outDir: reviewOutDir, receiptsRoot, title: "Evidence Surfaces Smoke" },
-  { tier: "write_local", scratchRoot: outDir, receiptsRoot, artifactRoots: [outDir] }
+  { tier: "write_local", callerId, scratchRoot: outDir, receiptsRoot, artifactRoots: [outDir] }
 );
 assert(reviewBundle.ok, `motion.review.html.bundle failed: ${JSON.stringify(reviewBundle, null, 2)}`);
 const reviewHtmlPath = join(reviewOutDir, "review-html-bundle.html");
@@ -215,7 +238,6 @@ const reviewPayload = readObject(reviewBundle.result, "reviewBundle.result");
 assertNumberAtLeast(readObjectField(reviewPayload, "receiptCount", "reviewBundle.receiptCount"), 2, "review receipt count");
 assertNumberAtLeast(readObjectField(reviewPayload, "copiedArtifactCount", "reviewBundle.copiedArtifactCount"), 1, "review copied artifact count");
 assertArtifactRoles(readArray(readObjectField(reviewPayload, "copiedArtifacts", "reviewBundle.copiedArtifacts")), [
-  "canvas_selection",
   "rendered_media",
   "cut_plan",
   "connector_receipt"

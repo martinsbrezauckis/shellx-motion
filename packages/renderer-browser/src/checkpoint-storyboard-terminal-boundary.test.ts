@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadMotionPackage, type MotionPackage } from "@shellx-motion/core";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "@shellx-motion/core/internal/trusted-host-workspace";
+import { waitUntilStarted } from "./test-support/started-or-settled";
+import { withTestWorkspace } from "./test-support/test-workspace";
 import { createHostBoundBrowserFrameRenderer, createMotionBrowserRenderSession } from "./index";
 import { withCheckpointStoryboardTerminalBoundaryMode } from "./checkpoint-storyboard-terminal-boundary";
 import { TEST_APPROVED_AGENT_SCRIPT_AUTHORITY } from "./test-support/approved-agent-script-authority";
@@ -13,7 +14,7 @@ const temporaryDirectories: string[] = [];
 const worktreeRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 async function inTestWorkspace<T>(operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(worktreeRoot), operation);
+  return await withTestWorkspace(worktreeRoot, operation);
 }
 
 function terminalFixture(): MotionPackage {
@@ -187,7 +188,9 @@ describe("C6C checkpoint-storyboard exact-duration terminal Browser boundary", (
       [{ atMs: 900, outDir }],
       { maxConcurrency: 1, maxFrameAttempts: 1, signal: controller.signal },
     ));
-    await screenshotStartedPromise;
+    // A render that settles before the screenshot starts (a setup or admission error) must fail
+    // this test at once with its own error, not wait on a screenshot that never begins.
+    await waitUntilStarted(screenshotStartedPromise, render, "terminal render");
     controller.abort(cancellation);
 
     await expect(render).rejects.toThrow("terminal screenshot cancelled");

@@ -39,7 +39,7 @@ describe("closed packed source inventory", () => {
 
   it("refuses missing files, unapproved inventory paths, and linked roots", () => {
     const { root, roots, files } = fixture();
-    expect(inspectClosedFiles(root, roots, [...files, "docs/private/secret.txt"]).join("\n")).toContain("out-of-class path");
+    expect(inspectClosedFiles(root, roots, [...files, "notes/secret.txt"]).join("\n")).toContain("out-of-class path");
     rmSync(join(root, "docs/public/media/poster.png"));
     expect(inspectClosedFiles(root, roots, files)).toContain("missing approved source file: docs/public/media/poster.png");
     if (process.platform === "win32") return;

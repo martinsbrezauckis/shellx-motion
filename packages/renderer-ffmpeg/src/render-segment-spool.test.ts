@@ -574,7 +574,9 @@ async function siblingStore(fixture: Awaited<ReturnType<typeof newFixture>>): Pr
   return join(fixture.root, `store-${Math.random().toString(16).slice(2)}`);
 }
 
+// Wall-clock bound, not a poll count: 100 polls of 1 ms allowed about a tenth of a second.
 async function waitFor(predicate: () => boolean): Promise<void> {
-  for (let attempts = 0; attempts < 100 && !predicate(); attempts += 1) await new Promise((resolvePromise) => setTimeout(resolvePromise, 1));
+  const deadline = Date.now() + 30_000;
+  while (!predicate() && Date.now() < deadline) await new Promise((resolvePromise) => setTimeout(resolvePromise, 1));
   expect(predicate()).toBe(true);
 }

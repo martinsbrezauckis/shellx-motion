@@ -9,6 +9,7 @@ import { DerivedOutputPublicationError, type DerivedFilePublicationEvidence } fr
 import { publicationError } from "./derived-output-publication-admission";
 import { writeVerifiedBoundedFile } from "./stable-file-read";
 import { DerivedOutputPrivateChunkWriterState, verifyIncrementalChunkWriterEvidence, type DerivedOutputPrivateVerification } from "./derived-output-private-chunk-writer";
+type FileFacts = Exclude<Awaited<ReturnType<FileHandle["stat"]>>, undefined>; // @types/node >= 24.19 adds `undefined` to the last `stat` overload.
 type PrivateCompanionDirectory = { purpose: "browser-capture-html"; path: string; identity: OutputPathIdentity; writing?: boolean; file?: { path: string; identity: OutputPathIdentity } };
 export interface DerivedOutputPrivateChunkWriter { writeChunk(bytes: Uint8Array): Promise<void>; close(): Promise<void>; }
 type VerifiedPrivateFile = DerivedOutputPrivateVerification;
@@ -333,7 +334,7 @@ export class DerivedOutputPrivateMaterialization {
   private async assertChunkWriterClosedIfPresent(): Promise<void> {
     if (this.#chunkWriter) await this.assertChunkWriterClosed();
   }
-  private async assertVerifiedHandle(handle: FileHandle, expected: VerifiedPrivateFile, additionalLinks = 0, allowExpectedLinkTransition = false): Promise<Awaited<ReturnType<FileHandle["stat"]>>> {
+  private async assertVerifiedHandle(handle: FileHandle, expected: VerifiedPrivateFile, additionalLinks = 0, allowExpectedLinkTransition = false): Promise<FileFacts> {
     await this.assertOpenedStage(handle, additionalLinks);
     const facts = await handle.stat();
     const linkedExactlyOnce = allowExpectedLinkTransition && facts.nlink === expected.nlink + 1;

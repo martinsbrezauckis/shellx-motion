@@ -16,7 +16,7 @@ import {
   PACKAGE_JSON_MAX_VALUES,
   parseBoundedPackageJsonBytes
 } from "./package-json-admission";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "./output-path-trusted-workspace";
+import { withTestWorkspace } from "./test-workspace.test-support";
 
 describe("package JSON structural admission", () => {
   it("refuses deep, wide, forbidden-key, and oversized-layer documents consistently across package routes", async () => {
@@ -109,8 +109,7 @@ async function expectRejectedByEveryPackageRoute(name: string, files: Record<str
     await mkdir(root, { mode: 0o700 });
     for (const [path, text] of Object.entries(files)) await writeFile(join(root, path), text, "utf8");
 
-    const anchor = await createTrustedWorkspaceAnchor(workspace);
-    await withTrustedWorkspaceAnchor(anchor, async () => {
+    await withTestWorkspace(workspace, async () => {
       await expect(loadMotionPackage(root)).rejects.toThrow(error);
 
       await writeFile(archivePath, createTestTar(Object.entries(files).map(([path, text]) => ({ path, data: Buffer.from(text, "utf8") }))));

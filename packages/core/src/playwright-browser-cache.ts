@@ -3,8 +3,9 @@
  *
  * ROLE
  * ----
- * `npx playwright-core install chromium` is the install route Motion recommends first, so its cache
- * is the browser source Motion is most likely to select — and the only one whose CONTENTS an
+ * `npx playwright-core install chromium` is the install route Motion recommends first on macOS and
+ * Linux (Windows refuses every cache root below), so its cache is the browser source Motion is most
+ * likely to select — and the only one whose CONTENTS an
  * attacker can influence. `browser-executable.ts` owns the resolution ORDER (pin, then cache, then
  * well-known system paths); this module owns the one step of it that enumerates directories nobody
  * on Motion's side created, and is therefore where the enumeration's three safety rules live.

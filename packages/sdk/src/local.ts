@@ -19,7 +19,8 @@ import {
   type MotionPackage,
   type OperationReceipt,
   type TrackingAnalysisLifecycle,
-  type TrackingStabilizationPlan
+  type TrackingStabilizationPlan,
+  trimEdgeRuns
 } from "@shellx-motion/core";
 import { assertConfiguredAuthoringOutputRoot, AuthoringRootPolicyError, createEphemeralAttestedRenderReuseProducerAuthority, dispatchDebugCommand, MOTION_ENGINE_VERSION, type AttestedRenderReuseProducerAuthority, type BrowserFrameRenderer, type MotionDebugContext, type MotionDebugResult, type ReceiptActor, type ReceiptActorKind } from "@shellx-motion/debug-api";
 import {
@@ -1094,4 +1095,4 @@ function jobState(value: unknown): MotionSdkJobState {
   if (typeof value === "string" && (JOB_STATES as readonly string[]).includes(value)) return value as MotionSdkJobState;
   throw new Error("render job state is invalid.");
 }
-function safeToken(value: string): string { return value.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "receipt"; }
+function safeToken(value: string): string { return trimEdgeRuns(value.replace(/[^a-zA-Z0-9._-]+/g, "-"), "-") || "receipt"; }

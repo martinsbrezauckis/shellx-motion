@@ -1,6 +1,6 @@
 {
   "name": "@shellx-motion/renderer-browser",
-  "version": "0.2.68",
+  "version": "0.2.69",
   "license": "MIT",
   "type": "module",
   "exports": {

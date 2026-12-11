@@ -724,14 +724,15 @@ describe("local CLI agent runtime", () => {
 });
 
 async function expectProcessToExit(pid: number): Promise<void> {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  const deadline = Date.now() + 30_000; // wall-clock bound, not a poll count: termination follows machine load
+  for (;;) {
     try {
       process.kill(pid, 0);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ESRCH") return;
       throw error;
     }
+    if (Date.now() >= deadline) throw new Error(`Agent descendant ${pid} remained alive after contained termination.`);
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 20));
   }
-  throw new Error(`Agent descendant ${pid} remained alive after contained termination.`);
 }

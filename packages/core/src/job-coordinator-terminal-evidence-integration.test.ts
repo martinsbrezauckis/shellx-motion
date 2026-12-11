@@ -489,12 +489,12 @@ async function terminal(
   jobId: string,
   state: "succeeded" | "failed" | "cancelled"
 ) {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    const result = await inWorkspace(fixture.root, async () => await fixture.jobs.jobView().get({ jobId, callerId: CALLER_ID }));
-    if (result.ok && result.job.state === state) return result.job;
-    await new Promise((resolve) => setTimeout(resolve, 2));
-  }
-  throw new Error(`Timed out waiting for ${jobId} to settle ${state}.`);
+  const result = await eventually(
+    async () => await inWorkspace(fixture.root, async () => await fixture.jobs.jobView().get({ jobId, callerId: CALLER_ID })),
+    (value) => value.ok && value.job.state === state
+  );
+  if (!result.ok) throw new Error(`${jobId} did not settle ${state}.`);
+  return result.job;
 }
 
 function expectEvidence(
@@ -553,13 +553,16 @@ async function inWorkspace<T>(root: string, operation: () => Promise<T>): Promis
   return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
 }
 
-async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean): Promise<T> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+// Wall-clock deadlines, not poll counts (here and in eventuallyClaim): the coordinator settles from
+// background work whose latency follows machine load. 30 s stays under the 45 s test timeout.
+async function eventually<T>(read: () => Promise<T>, predicate: (value: T) => boolean, timeoutMs = 30_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
     const value = await read();
     if (predicate(value)) return value;
-    await new Promise((resolve) => setTimeout(resolve, 2));
+    if (Date.now() >= deadline) throw new Error(`Timed out after ${timeoutMs} ms waiting for retained coordinator state; last answer: ${JSON.stringify(value)}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
   }
-  throw new Error("Timed out waiting for retained coordinator state.");
 }
 
 async function expectHeldPhase(
@@ -583,8 +586,9 @@ async function eventuallyClaim(
   let result = await inWorkspace(fixture.root, async () => await fixture.identityClaims.acquire({
     callerId: CALLER_ID, jobId, admission: { mode: "planned", planFingerprint }
   }));
-  for (let attempt = 0; attempt < 100 && !predicate(result); attempt += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 2));
+  const deadline = Date.now() + 30_000;
+  while (!predicate(result) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
     result = await inWorkspace(fixture.root, async () => await fixture.identityClaims.acquire({
       callerId: CALLER_ID, jobId, admission: { mode: "planned", planFingerprint }
     }));

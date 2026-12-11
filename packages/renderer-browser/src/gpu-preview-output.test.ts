@@ -2,7 +2,7 @@ import { lstat, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, win32 } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { createTrustedWorkspaceAnchor, withTrustedWorkspaceAnchor } from "@shellx-motion/core/internal/trusted-host-workspace";
+import { withTestWorkspace } from "./test-support/test-workspace";
 import { isGpuPreviewPathInside, resolveGpuPreviewOutputPath } from "./gpu-preview-output";
 
 const roots: string[] = [];
@@ -67,8 +67,4 @@ async function testRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "shellx-motion-gpu-output-"));
   roots.push(root);
   return root;
-}
-
-async function withTestWorkspace<T>(root: string, operation: () => Promise<T>): Promise<T> {
-  return await withTrustedWorkspaceAnchor(await createTrustedWorkspaceAnchor(root), operation);
 }

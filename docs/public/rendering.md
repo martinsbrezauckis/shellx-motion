@@ -350,12 +350,22 @@ well-known system installs. Unlike the codec tools it is never resolved from
 `PATH`, so a browser in an unusual location needs the override:
 
 ```bash
-# Get one Motion is guaranteed to find (no elevation, installs into the cache above).
+# macOS and Linux: get one Motion is guaranteed to find (no elevation, installs into the cache above).
 npx playwright-core install chromium
 
 # Or point Motion at a copy you already have.
 export SHELLX_MOTION_BROWSER=/opt/google/chrome/chrome
 ```
+
+On Windows, Motion skips Playwright's cache entirely, because this runtime cannot
+yet verify who controls that folder through its access-control list. It uses
+Google Chrome installed for all users, in its standard folder
+(`C:\Program Files\Google\Chrome\Application`, or the `Program Files (x86)`
+one), or the browser that `SHELLX_MOTION_BROWSER` names. A Chrome installed only
+for your account (under `AppData`) is not used for the same reason. Install Chrome
+for all users with `winget install --id Google.Chrome -e` (Google's machine-wide
+installer); `doctor` names the skipped cache. Do not point `SHELLX_MOTION_BROWSER`
+at a folder other accounts on the machine can write to.
 
 Two rules about that search are worth knowing before you hit them, because both
 are refusals rather than fallbacks:

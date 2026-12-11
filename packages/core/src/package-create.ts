@@ -20,6 +20,7 @@ import { join, resolve } from "node:path";
 import { isSupportedMotionColorString, supportedMotionColorAdvice } from "./color";
 import { motionDocumentBudgetError } from "./job-governor";
 import { OutputDirectoryTransaction } from "./output-directory-transaction";
+import { trimEdgeRuns } from "./trim-edge-runs";
 
 export interface MotionPackageCreateInput {
   /** Directory to create the package in. Created if absent; must be empty if it exists. */
@@ -115,7 +116,7 @@ const ID_ALPHABET = /^[a-z0-9_]{1,96}$/;
 
 /** Fold a name into an id-safe token. Ids are matched and hashed, so they cannot carry spaces. */
 function idToken(name: string): string {
-  const token = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  const token = trimEdgeRuns(name.toLowerCase().replace(/[^a-z0-9]+/g, "_"), "_");
   return token.length > 0 ? token.slice(0, 48) : "untitled";
 }
 
